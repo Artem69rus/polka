@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Полка — мои полки</title>
+<title>Полка</title>
 <style>
 *{box-sizing:border-box}
 :root{
@@ -34,7 +34,7 @@ button{font-family:inherit}
 
 /* ---------- gate ---------- */
 .gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
-.gate-card{width:min(420px,100%);background:linear-gradient(180deg,#221b14,#1a140e);border:1px solid #3c2f21;border-radius:22px;padding:34px 30px 26px;box-shadow:0 40px 80px -30px #000;text-align:center;animation:rise .4s cubic-bezier(.2,.8,.2,1)}
+.gate-card{width:min(420px,100%);background:linear-gradient(180deg,#221b14,#1a140e);border:1px solid #3c2f21;border-radius:22px;padding:34px 30px 28px;box-shadow:0 40px 80px -30px #000;text-align:center;animation:rise .4s cubic-bezier(.2,.8,.2,1)}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}}
 .gate-card .logo-mark{width:56px;height:56px;margin-bottom:4px}
 .gate-card h1{margin:4px 0 0;font-family:var(--serif);font-weight:400;font-size:26px;letter-spacing:.34em}
@@ -46,19 +46,13 @@ button{font-family:inherit}
 .gate-btn:hover{background:#ffb461}
 .gate-btn:disabled{opacity:.6;cursor:default}
 .gate-err{min-height:18px;margin:12px 0 0;font-size:12px;color:#e0907a}
-.gate-credit{margin:20px 0 0;font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#6f6250}
-.gate-credit a{color:#9a8768;text-decoration:none;border-bottom:1px solid #4a3b28}
-.gate-credit a:hover{color:var(--amber);border-color:var(--amber)}
 
 /* ---------- header ---------- */
 .top{max-width:1320px;margin:0 auto;padding:26px 28px 8px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
 .brand{display:flex;gap:14px;align-items:center}
 .logo-mark{width:46px;height:46px;flex:none}
 .brand h1{margin:0;font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:.34em}
-.brand p{margin:4px 0 0;font-family:var(--mono);font-size:10px;letter-spacing:.07em;color:var(--muted);text-transform:uppercase}
 .top-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.pill{display:inline-flex;align-items:center;gap:7px;border:1px dashed #493a28;color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:.04em;padding:6px 11px;border-radius:999px}
-.pill i{width:6px;height:6px;border-radius:50%;background:var(--sage);box-shadow:0 0 0 3px #9dc7a422}
 .btn-top{background:transparent;border:1px solid #3a2e21;color:var(--muted);font-size:11.5px;padding:7px 13px;border-radius:999px;cursor:pointer;transition:.18s}
 .btn-top:hover{color:var(--ink);border-color:#5a452e}
 
@@ -73,23 +67,18 @@ button{font-family:inherit}
 .how-head{display:flex;gap:11px;align-items:center;margin-bottom:15px}
 .avatar{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f6ba6c,#c07a2c);color:#1a1209;display:grid;place-items:center;font-family:var(--serif);font-size:19px;font-weight:700;flex:none}
 .how-name{font-family:var(--serif);font-size:17px;line-height:1.1}
-.how-sub{font-size:11px;color:var(--muted);margin-top:2px}
 .steps{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:9px;font-size:12.5px;line-height:1.5;color:#cfc2ac}
 .steps b{color:var(--ink)}
 .steps li::marker{font-family:var(--mono);color:var(--amber);font-size:11px}
 .tg-btn{display:block;text-align:center;margin-top:16px;background:var(--amber);color:#1c1207;text-decoration:none;font-size:13px;font-weight:700;padding:11px 14px;border-radius:11px;transition:.2s}
 .tg-btn:hover{background:#ffb461}
 .tg-btn.disabled{background:#2a2219;color:var(--faint);pointer-events:none}
-.how-note{margin:14px 0 0;font-size:11.5px;line-height:1.55;color:var(--faint)}
-.credit{margin:14px 4px 0;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:#6f6250;text-transform:uppercase}
-.credit a{color:#9a8768;text-decoration:none;border-bottom:1px solid #4a3b28;transition:.2s}
-.credit a:hover{color:var(--amber);border-color:var(--amber)}
 
 /* ---------- shelf ---------- */
 .shelf-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 .col-title{margin:0;font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:.02em}
 .col-sub{margin:5px 0 0;font-size:12px;color:var(--muted)}
-.tabs{display:flex;gap:4px;background:#1a1510;border:1px solid var(--line-soft);padding:4px;border-radius:999px}
+.tabs{display:flex;gap:4px;background:#1a1510;border:1px solid var(--line-soft);padding:4px;border-radius:999px;flex-wrap:wrap}
 .tab{border:0;background:transparent;color:var(--muted);font-size:12.5px;padding:8px 14px;border-radius:999px;cursor:pointer;display:inline-flex;gap:7px;align-items:center;transition:.18s}
 .tab:hover{color:var(--ink)}
 .tab .cnt{font-family:var(--mono);font-size:10px;background:#2a2219;padding:1px 6px;border-radius:999px;color:var(--muted)}
@@ -115,6 +104,7 @@ button{font-family:inherit}
 .c-meta{display:block;font-size:10.5px;color:var(--muted);margin:3px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 2px 1px}
 .c-rating{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.03em}
+.c-price{font-family:var(--serif);font-size:13px;color:var(--ink);white-space:nowrap}
 .c-src,.c-type{font-family:var(--mono);font-size:8px;letter-spacing:.05em;color:var(--faint);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .slot{all:unset;box-sizing:border-box;aspect-ratio:2/3;border:1.5px dashed #4a3a28;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--faint);text-align:center;padding:16px;background:#1a140e66;cursor:pointer;transition:.2s}
@@ -122,10 +112,6 @@ button{font-family:inherit}
 .slot:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 .slot .plus{width:38px;height:38px;border-radius:50%;border:1px solid #4a3a28;display:grid;place-items:center;font-size:20px;color:var(--amber);font-family:var(--serif);flex:none}
 .slot span:last-child{font-size:11.5px;line-height:1.45;max-width:150px}
-
-.shelf-note{margin:10px 0 0;font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;color:#6f6250;text-transform:uppercase}
-.shelf-note a{color:#9a8768;text-decoration:none;border-bottom:1px solid #4a3b28}
-.shelf-note a:hover{color:var(--amber);border-color:var(--amber)}
 
 /* ---------- modal ---------- */
 .overlay{position:fixed;inset:0;z-index:50;background:#070503e6;backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:24px;animation:fade .2s ease}
@@ -148,12 +134,14 @@ button{font-family:inherit}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:18px 0 0;font-size:12.5px}
 .facts dt{font-family:var(--mono);font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);padding-top:2px}
 .facts dd{margin:0;border-bottom:1px dashed #32271b;padding-bottom:6px;word-break:break-word}
-.conf{margin:18px 0 0}
-.conf-top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px}
-.conf-top b{font-family:var(--mono);color:var(--sage);font-weight:400}
-.conf-track{height:4px;border-radius:2px;background:#2c241a;overflow:hidden}
-.conf-track i{display:block;height:100%;background:linear-gradient(90deg,#c07a2c,#f0a24b);border-radius:2px;animation:grow .7s cubic-bezier(.2,.8,.2,1) both}
-@keyframes grow{from{width:0}}
+.buy-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+.buy-links .lbl{font-family:var(--mono);font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);margin-right:2px}
+.buy-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:8px 12px;border-radius:999px;border:1px solid #5b4227;color:#f3d7ae;text-decoration:none;background:#2a1e12;transition:.18s}
+.buy-chip:hover{background:#3a2917;border-color:#7a5a33}
+.ov-shelf{margin-top:18px}
+.ov-shelf .kicker{display:block;margin-bottom:6px}
+.shelf-select{background:#14100c;border:1px solid #3a2e21;border-radius:10px;color:var(--ink);font-size:12.5px;padding:9px 10px;outline:none;max-width:100%}
+.shelf-select:focus{border-color:var(--amber)}
 .ov-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px}
 .btn{font-size:13px;padding:10px 16px;border-radius:11px;border:1px solid #5b4227;background:#2a1e12;color:#f3d7ae;cursor:pointer;transition:.18s;text-decoration:none;display:inline-flex;align-items:center}
 .btn:hover{background:#3a2917;border-color:#7a5a33}
@@ -161,7 +149,23 @@ button{font-family:inherit}
 .btn.ghost:hover{color:var(--ink);border-color:#5a452e}
 .btn.danger{color:#f0b3a3;border-color:#5a2e24;background:#2a1612}
 .btn.danger:hover{background:#3a1d17;border-color:#7d4132}
-.ov-note{margin:16px 0 0;font-family:var(--mono);font-size:9px;line-height:1.6;letter-spacing:.04em;color:#6f6250;text-transform:uppercase}
+
+/* ---------- shelves manager ---------- */
+.sheet.mgr-sheet{display:block;max-width:540px}
+.mgr-title{font-family:var(--serif);font-weight:400;font-size:24px;margin:0 0 16px}
+.mgr-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.mgr-row input{flex:1;min-width:0;background:#14100c;border:1px solid #3a2e21;border-radius:10px;color:var(--ink);font-size:13px;padding:9px 11px;outline:none}
+.mgr-row input:focus{border-color:var(--amber)}
+.mgr-btn{font-size:11.5px;padding:8px 11px;border-radius:9px;border:1px solid #3a2e21;background:transparent;color:var(--muted);cursor:pointer;transition:.18s;white-space:nowrap}
+.mgr-btn:hover{color:var(--ink);border-color:#5a452e}
+.mgr-btn.danger{color:#e2a08f;border-color:#5a2e24}
+.mgr-btn.danger:hover{color:#ffc2b2;border-color:#7d4132}
+.mgr-btn.primary{background:var(--amber);color:#1c1207;border-color:transparent;font-weight:700}
+.mgr-btn.primary:hover{background:#ffb461}
+.mgr-empty{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+.mgr-add{display:flex;gap:8px;margin-top:16px;padding-top:14px;border-top:1px dashed #32271b}
+.mgr-add input{flex:1;min-width:0;background:#14100c;border:1px solid #3a2e21;border-radius:10px;color:var(--ink);font-size:13px;padding:10px 11px;outline:none}
+.mgr-add input:focus{border-color:var(--amber)}
 
 .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--amber);color:#1c1207;font-size:13px;padding:10px 18px;border-radius:999px;box-shadow:0 16px 30px -12px #000;transition:.3s;z-index:60}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -183,12 +187,11 @@ button{font-family:inherit}
       <rect x="30" y="18" width="9" height="20" rx="1.5" fill="#8a5f2c"/>
     </svg>
     <h1>ПОЛКА</h1>
-    <p class="gate-sub">Здесь лежат вещи из твоих скриншотов. Введи пароль, который задан в настройках сервиса.</p>
+    <p class="gate-sub">Введите пароль, чтобы открыть полки.</p>
     <label class="gate-label" for="gatePass">Пароль</label>
     <input class="gate-input" id="gatePass" type="password" placeholder="••••••••" autocomplete="current-password">
     <button class="gate-btn" type="submit" id="gateBtn">Открыть полки</button>
     <p class="gate-err" id="gateErr" role="alert"></p>
-    <p class="gate-credit">работает на <a href="https://slidy.ai" target="_blank" rel="noopener">Slidy AI</a></p>
   </form>
 </div>
 
@@ -201,13 +204,10 @@ button{font-family:inherit}
         <rect x="19" y="9" width="9" height="29" rx="1.5" fill="#f0a24b"/>
         <rect x="30" y="18" width="9" height="20" rx="1.5" fill="#8a5f2c"/>
       </svg>
-      <div>
-        <h1>ПОЛКА</h1>
-        <p>скриншот → оригинальная обложка → полка</p>
-      </div>
+      <h1>ПОЛКА</h1>
     </div>
     <div class="top-actions">
-      <span class="pill"><i></i>полки обновляются сами</span>
+      <button class="btn-top" id="shelvesBtn" type="button">Полки</button>
       <button class="btn-top" id="refreshBtn" type="button">Обновить</button>
       <button class="btn-top" id="logoutBtn" type="button">Выйти</button>
     </div>
@@ -218,36 +218,26 @@ button{font-family:inherit}
       <div class="how">
         <div class="how-head">
           <div class="avatar" aria-hidden="true">П</div>
-          <div>
-            <div class="how-name">Бот «Полка»</div>
-            <div class="how-sub">принимает скриншоты в Telegram</div>
-          </div>
+          <div class="how-name">Бот «Полка»</div>
         </div>
         <ol class="steps">
-          <li><b>Киньте скриншот</b> боту — кадр из фильма, обложку сериала или страницу товара.</li>
-          <li><b>Подпишите</b> словами: «это фильм Дюна» или «кроссовки, купить».</li>
-          <li><b>Выберите полку</b> кнопкой под карточкой — вещь появится здесь.</li>
+          <li><b>Пришли скриншот</b> боту в Telegram.</li>
+          <li><b>Напиши, что это</b>: «это фильм Дюна» или «кошелёк, купить».</li>
+          <li><b>Выбери полку</b> кнопкой под карточкой.</li>
         </ol>
         <a class="tg-btn disabled" id="tgBtn" target="_blank" rel="noopener">Ссылка на бота не настроена</a>
-        <p class="how-note">Фильмам и сериалам бот ищет оригинальный постер, товарам — картинку из сети. Если ничего не нашлось, останется аккуратно обрезанный скриншот без статус-бара и лишних панелей.</p>
       </div>
-      <p class="credit">сделано в <a href="https://slidy.ai" target="_blank" rel="noopener">Slidy AI</a></p>
     </aside>
 
     <section aria-label="Полки">
       <div class="shelf-top">
         <div>
           <h2 class="col-title">Мои полки</h2>
-          <p class="col-sub">карточки, собранные из ваших скриншотов</p>
+          <p class="col-sub">карточки из ваших скриншотов</p>
         </div>
-        <div class="tabs" role="tablist" aria-label="Фильтр полок">
-          <button class="tab active" type="button" data-filter="all" role="tab" aria-selected="true">Все <span class="cnt">0</span></button>
-          <button class="tab" type="button" data-filter="watch" role="tab" aria-selected="false">Посмотреть <span class="cnt">0</span></button>
-          <button class="tab" type="button" data-filter="buy" role="tab" aria-selected="false">Купить <span class="cnt">0</span></button>
-        </div>
+        <div class="tabs" id="tabs" role="tablist" aria-label="Фильтр полок"></div>
       </div>
       <div class="shelf" id="shelf"></div>
-      <p class="shelf-note">данные о фильмах: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · обложки товаров — из веб-поиска · цены и наличие не показываются</p>
     </section>
   </main>
 </div>
@@ -263,8 +253,9 @@ button{font-family:inherit}
 
   var KEY = 'polka_site_key';
   var KIND = { movie: 'Фильм', series: 'Сериал', product: 'Товар' };
-  var state = { key: '', items: [], filter: 'all', cfg: { bot_username: '', site_url: '' }, pollTimer: null, lastJson: null };
+  var state = { key: '', items: [], shelves: [], filter: 'all', cfg: { bot_username: '' }, pollTimer: null, lastJson: null };
   var modalId = null;
+  var managerOpen = false;
   var lastFocus = null;
   var toastTimer = null;
 
@@ -275,6 +266,7 @@ button{font-family:inherit}
   var overlay = $('#overlay');
   var sheet = $('#sheet');
   var shelfEl = $('#shelf');
+  var tabsEl = $('#tabs');
   var toastEl = $('#toast');
 
   function esc(s){
@@ -296,8 +288,16 @@ button{font-family:inherit}
       if(r.status === 401){
         var e = new Error('auth'); e.code = 'auth'; throw e;
       }
-      if(!r.ok) throw new Error('HTTP ' + r.status);
       var ct = r.headers.get('content-type') || '';
+      if(!r.ok){
+        return (ct.indexOf('json') >= 0 ? r.json() : Promise.resolve({}))
+          .catch(function(){ return {}; })
+          .then(function(d){
+            var e = new Error((d && d.detail) ? d.detail : ('HTTP ' + r.status));
+            e.status = r.status;
+            throw e;
+          });
+      }
       return ct.indexOf('json') >= 0 ? r.json() : r.text();
     });
   }
@@ -336,13 +336,21 @@ button{font-family:inherit}
     }
   }
 
+  async function fetchAll(){
+    var res = await Promise.all([api('/api/items'), api('/api/shelves')]);
+    state.items = res[0].items || [];
+    state.shelves = res[1].shelves || [];
+    state.lastJson = JSON.stringify([state.items, state.shelves]);
+    if(state.filter !== 'all' && !state.shelves.some(function(s){ return s.id === state.filter; })){
+      state.filter = 'all';
+    }
+  }
+
   async function tryKey(k){
     var old = state.key;
     state.key = k;
     try {
-      var d = await api('/api/items');
-      state.items = d.items || [];
-      state.lastJson = JSON.stringify(state.items);
+      await fetchAll();
       await loadConfig();
       return true;
     } catch(e){
@@ -353,36 +361,42 @@ button{font-family:inherit}
   }
 
   /* ---------- полки ---------- */
-  function counts(){
-    var c = { all: state.items.length, watch: 0, buy: 0 };
-    state.items.forEach(function(it){ if(c[it.shelf] !== undefined) c[it.shelf] += 1; });
-    return c;
-  }
-
   function renderTabs(){
-    var c = counts();
-    $$('.tab').forEach(function(tab){
-      var f = tab.dataset.filter;
-      tab.classList.toggle('active', f === state.filter);
-      tab.setAttribute('aria-selected', f === state.filter ? 'true' : 'false');
-      $('.cnt', tab).textContent = String(c[f]);
+    var data = [{ id: 'all', name: 'Все' }].concat(state.shelves.map(function(s){
+      return { id: s.id, name: s.name };
+    }));
+    tabsEl.innerHTML = '';
+    data.forEach(function(t){
+      var cnt = t.id === 'all'
+        ? state.items.length
+        : state.items.filter(function(it){ return it.shelf_id === t.id; }).length;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tab' + (state.filter === t.id ? ' active' : '');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', state.filter === t.id ? 'true' : 'false');
+      b.dataset.filter = String(t.id);
+      b.innerHTML = esc(t.name) + ' <span class="cnt">' + cnt + '</span>';
+      tabsEl.appendChild(b);
     });
   }
 
   function cardHTML(it, i, animate){
-    var foot = it.rating
-      ? '<span class="c-rating">★ ' + esc(it.rating) + '</span>'
-      : '<span class="c-src">' + esc(it.source_label || '') + '</span>';
+    var foot = it.price
+      ? '<span class="c-price">' + esc(it.price) + '</span>'
+      : it.rating
+        ? '<span class="c-rating">★ ' + esc(it.rating) + '</span>'
+        : '<span class="c-src">' + esc(it.source_label || '') + '</span>';
     var label = (it.title || '?').charAt(0).toUpperCase();
     return '<button class="card" type="button" data-id="' + it.id + '" aria-label="Открыть карточку: ' + esc(it.title) + '"' +
       (animate ? ' style="animation-delay:' + (i * 70) + 'ms"' : '') + '>' +
       '<span class="poster">' +
         '<img src="' + esc(imgUrl(it.poster)) + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="' + esc(imgUrl(it.fallback)) + '" data-label="' + esc(label) + '">' +
-        '<span class="kind' + (it.shelf === 'buy' ? ' buy' : '') + '">' + esc(KIND[it.kind] || 'Вещь') + '</span>' +
+        '<span class="kind' + (it.kind === 'product' ? ' buy' : '') + '">' + esc(KIND[it.kind] || 'Вещь') + '</span>' +
       '</span>' +
       '<span class="c-title">' + esc(it.title) + '</span>' +
       '<span class="c-meta">' + esc(it.subtitle || '') + '</span>' +
-      '<span class="c-foot">' + foot + '<span class="c-type">' + (it.shelf === 'watch' ? 'смотреть' : 'купить') + '</span></span>' +
+      '<span class="c-foot">' + foot + '<span class="c-type">' + esc(it.shelf_name || '') + '</span></span>' +
     '</button>';
   }
 
@@ -413,7 +427,7 @@ button{font-family:inherit}
 
   function renderShelf(animate){
     var items = state.items.filter(function(it){
-      return state.filter === 'all' || it.shelf === state.filter;
+      return state.filter === 'all' || it.shelf_id === state.filter;
     });
     shelfEl.innerHTML = '';
     if(!items.length){
@@ -441,24 +455,29 @@ button{font-family:inherit}
   function renderAll(){
     renderTabs();
     renderShelf(false);
-    if(state.items.length === 0) renderShelf(false);
   }
 
   /* ---------- обновление ---------- */
   async function refresh(){
     if(!state.key) return;
     try {
-      var d = await api('/api/items');
-      var items = d.items || [];
-      var sig = JSON.stringify(items);
+      var res = await Promise.all([api('/api/items'), api('/api/shelves')]);
+      var items = res[0].items || [];
+      var shelves = res[1].shelves || [];
+      var sig = JSON.stringify([items, shelves]);
       if(sig !== state.lastJson){
         state.lastJson = sig;
         state.items = items;
+        state.shelves = shelves;
+        if(state.filter !== 'all' && !shelves.some(function(s){ return s.id === state.filter; })){
+          state.filter = 'all';
+        }
         renderTabs();
         renderShelf(false);
         if(!overlay.hidden && modalId != null && !items.some(function(x){ return x.id === modalId; })){
           closeModal(true);
         }
+        if(managerOpen) openManager();
       }
     } catch(e){
       if(e.code === 'auth'){
@@ -468,7 +487,7 @@ button{font-family:inherit}
         showGate('Сессия истекла — введите пароль снова.');
         return;
       }
-      if(e && e.message === 'HTTP 503') toast('Пароль на сервере не настроен');
+      if(e && e.status === 503) toast('Пароль на сервере не настроен');
     }
   }
 
@@ -482,23 +501,45 @@ button{font-family:inherit}
     if(state.pollTimer){ clearInterval(state.pollTimer); state.pollTimer = null; }
   }
 
-  /* ---------- модальное окно ---------- */
+  /* ---------- карточка ---------- */
   function openModal(id){
     var it = state.items.filter(function(x){ return x.id === id; })[0];
     if(!it) return;
     modalId = id;
+    managerOpen = false;
     lastFocus = document.activeElement;
-    var facts = (it.facts || []).map(function(p){
+    sheet.className = 'sheet';
+
+    var factsList = (it.facts || []).slice();
+    if(it.price) factsList.unshift(['Цена', it.price]);
+    var facts = factsList.map(function(p){
       return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>';
     }).join('');
+
+    var links = (it.buy_links || []).map(function(l){
+      return '<a class="buy-chip" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + ' ↗</a>';
+    }).join('');
+    var linksBlock = links ? '<div class="buy-links"><span class="lbl">Купить</span>' + links + '</div>' : '';
+
+    var shelfBox = '';
+    if(state.shelves.length){
+      var opts = '';
+      if(!it.shelf_id) opts += '<option value="" selected disabled>Без полки</option>';
+      state.shelves.forEach(function(s){
+        opts += '<option value="' + s.id + '"' + (it.shelf_id === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+      });
+      shelfBox = '<div class="ov-shelf"><label class="kicker" for="ovShelf">Полка</label>' +
+        '<select id="ovShelf" class="shelf-select">' + opts + '</select></div>';
+    }
+
     var sourceBtn = it.source_url
       ? '<a class="btn ghost" href="' + esc(it.source_url) + '" target="_blank" rel="noopener">Источник ↗</a>'
       : '';
-    var moveLabel = it.shelf === 'watch' ? 'Перенести в «Купить»' : 'Перенести в «Посмотреть»';
     var label = (it.title || '?').charAt(0).toUpperCase();
     var shot = it.has_shot
       ? '<div class="ov-shot-label">ваш скриншот</div><div class="ov-shot"><img src="' + esc(imgUrl('/api/shot/' + it.id)) + '" alt="Ваш скриншот" loading="lazy" referrerpolicy="no-referrer"></div>'
       : '';
+
     sheet.setAttribute('aria-label', 'Карточка: ' + it.title);
     sheet.innerHTML =
       '<button class="ov-close" type="button" id="ovClose" aria-label="Закрыть">✕</button>' +
@@ -507,22 +548,18 @@ button{font-family:inherit}
         shot +
       '</div>' +
       '<div class="ov-right">' +
-        '<div class="kicker">' + esc(KIND[it.kind] || 'Вещь') + ' · найдено по скриншоту</div>' +
+        '<div class="kicker">' + esc(KIND[it.kind] || 'Вещь') + '</div>' +
         '<h2>' + esc(it.title) + '</h2>' +
         '<p class="ov-meta">' + esc(it.subtitle || '') + '</p>' +
         (it.overview ? '<p class="ov-desc">' + esc(it.overview) + '</p>' : '') +
         (facts ? '<dl class="facts">' + facts + '</dl>' : '') +
-        '<div class="conf">' +
-          '<div class="conf-top"><span>Уверенность распознавания</span><b>' + esc(String(it.conf || 0)) + '%</b></div>' +
-          '<div class="conf-track"><i style="width:' + Math.max(0, Math.min(100, it.conf || 0)) + '%"></i></div>' +
-        '</div>' +
+        linksBlock +
+        shelfBox +
         '<div class="ov-actions">' +
           '<button class="btn danger" type="button" id="ovRemove">Убрать с полки</button>' +
-          '<button class="btn ghost" type="button" id="ovMove">' + moveLabel + '</button>' +
           sourceBtn +
           '<button class="btn ghost" type="button" id="ovClose2">Закрыть</button>' +
         '</div>' +
-        '<p class="ov-note">уверенность — эвристика: поиск по подписи и OCR, плюс наличие обложки</p>' +
       '</div>';
     overlay.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -535,6 +572,8 @@ button{font-family:inherit}
     overlay.hidden = true;
     document.body.style.overflow = '';
     modalId = null;
+    managerOpen = false;
+    sheet.className = 'sheet';
     if(!skipFocus && lastFocus && lastFocus.focus){
       try { lastFocus.focus(); } catch(e){}
     }
@@ -552,18 +591,77 @@ button{font-family:inherit}
     }
   }
 
-  async function moveItem(id, shelf){
+  async function moveItem(id, shelfId){
     try {
       await api('/api/items/' + id, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shelf: shelf })
+        body: JSON.stringify({ shelf_id: shelfId })
       });
       closeModal(true);
-      toast('Перенесено в «' + (shelf === 'watch' ? 'Посмотреть' : 'Купить') + '»');
+      var s = state.shelves.filter(function(x){ return x.id === shelfId; })[0];
+      toast('Перенесено в «' + (s ? s.name : '') + '»');
       await refresh();
     } catch(e){
       toast('Не получилось перенести');
+    }
+  }
+
+  /* ---------- управление полками ---------- */
+  function openManager(){
+    managerOpen = true;
+    modalId = null;
+    lastFocus = document.activeElement;
+    var list = state.shelves.map(function(s){
+      return '<div class="mgr-row" data-id="' + s.id + '">' +
+        '<input type="text" maxlength="40" value="' + esc(s.name) + '" aria-label="Название полки">' +
+        '<button class="mgr-btn" type="button" data-save>Сохранить</button>' +
+        '<button class="mgr-btn danger" type="button" data-del>Удалить</button>' +
+      '</div>';
+    }).join('');
+    sheet.className = 'sheet mgr-sheet';
+    sheet.setAttribute('aria-label', 'Полки');
+    sheet.innerHTML =
+      '<button class="ov-close" type="button" id="ovClose" aria-label="Закрыть">✕</button>' +
+      '<h2 class="mgr-title">Полки</h2>' +
+      (list || '<p class="mgr-empty">Полок пока нет — создайте первую.</p>') +
+      '<form class="mgr-add" id="mgrAdd">' +
+        '<input type="text" maxlength="40" placeholder="Название новой полки" aria-label="Название новой полки">' +
+        '<button class="mgr-btn primary" type="submit">Создать</button>' +
+      '</form>';
+    overlay.hidden = false;
+    document.body.style.overflow = 'hidden';
+    try { $('#ovClose').focus(); } catch(e){}
+  }
+
+  async function saveShelf(id, value){
+    var name = (value || '').trim();
+    if(!name){ toast('Введите название'); return; }
+    try {
+      await api('/api/shelves/' + id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name })
+      });
+      await refresh();
+      openManager();
+      toast('Сохранено');
+    } catch(err){
+      toast(err.message || 'Не получилось переименовать');
+    }
+  }
+
+  async function deleteShelf(id){
+    var s = state.shelves.filter(function(x){ return x.id === id; })[0];
+    if(!s) return;
+    if(!window.confirm('Удалить полку «' + s.name + '»? Карточки переедут на другую полку.')) return;
+    try {
+      var r = await api('/api/shelves/' + id, { method: 'DELETE' });
+      await refresh();
+      openManager();
+      toast(r && r.moved ? 'Полка удалена, карточек перенесено: ' + r.moved : 'Полка удалена');
+    } catch(err){
+      toast('Не получилось удалить');
     }
   }
 
@@ -605,7 +703,9 @@ button{font-family:inherit}
     closeModal(true);
     state.key = '';
     state.items = [];
+    state.shelves = [];
     state.lastJson = null;
+    state.filter = 'all';
     try { localStorage.removeItem(KEY); } catch(e){}
     showGate('');
   });
@@ -615,12 +715,14 @@ button{font-family:inherit}
     toast('Обновлено');
   });
 
-  $$('.tab').forEach(function(tab){
-    tab.addEventListener('click', function(){
-      state.filter = tab.dataset.filter;
-      renderTabs();
-      renderShelf(true);
-    });
+  $('#shelvesBtn').addEventListener('click', function(){ openManager(); });
+
+  tabsEl.addEventListener('click', function(e){
+    var tab = e.target.closest('.tab');
+    if(!tab) return;
+    state.filter = tab.dataset.filter === 'all' ? 'all' : parseInt(tab.dataset.filter, 10);
+    renderTabs();
+    renderShelf(true);
   });
 
   shelfEl.addEventListener('click', function(e){
@@ -635,10 +737,43 @@ button{font-family:inherit}
 
   sheet.addEventListener('click', function(e){
     if(e.target.closest('#ovClose') || e.target.closest('#ovClose2')){ closeModal(); return; }
+    if(managerOpen){
+      var row = e.target.closest('.mgr-row');
+      if(row){
+        var sid = parseInt(row.dataset.id, 10);
+        if(e.target.closest('[data-save]')){ saveShelf(sid, row.querySelector('input').value); return; }
+        if(e.target.closest('[data-del]')){ deleteShelf(sid); return; }
+      }
+      return;
+    }
     if(e.target.closest('#ovRemove') && modalId != null){ removeItem(modalId); return; }
-    if(e.target.closest('#ovMove') && modalId != null){
-      var it = state.items.filter(function(x){ return x.id === modalId; })[0];
-      if(it) moveItem(modalId, it.shelf === 'watch' ? 'buy' : 'watch');
+  });
+
+  sheet.addEventListener('change', function(e){
+    if(managerOpen) return;
+    if(e.target && e.target.id === 'ovShelf' && modalId != null){
+      var v = parseInt(e.target.value, 10);
+      if(!isNaN(v)) moveItem(modalId, v);
+    }
+  });
+
+  sheet.addEventListener('submit', async function(e){
+    if(!e.target || e.target.id !== 'mgrAdd') return;
+    e.preventDefault();
+    var inp = e.target.querySelector('input');
+    var name = (inp && inp.value || '').trim();
+    if(!name){ toast('Введите название'); return; }
+    try {
+      await api('/api/shelves', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name })
+      });
+      await refresh();
+      openManager();
+      toast('Полка создана');
+    } catch(err){
+      toast(err.message || 'Не получилось создать');
     }
   });
 
@@ -674,9 +809,7 @@ button{font-family:inherit}
     if(saved){
       state.key = saved;
       try {
-        var d = await api('/api/items');
-        state.items = d.items || [];
-        state.lastJson = JSON.stringify(state.items);
+        await fetchAll();
         await loadConfig();
         renderAll();
         showApp();
