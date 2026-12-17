@@ -64,7 +64,7 @@ SITE_URL = (env('SITE_URL') or env('RENDER_EXTERNAL_URL')).rstrip('/')
 BOT_USERNAME = env('BOT_USERNAME')
 ADMIN_USERNAME = (env('ADMIN_USERNAME') or 'admin').lower()
 GEMINI_API_KEY = env('GEMINI_API_KEY')
-GEMINI_MODEL = env('GEMINI_MODEL') or 'gemini-2.5-flash'
+GEMINI_MODEL = env('GEMINI_MODEL') or 'gemini-3.5-flash-lite'
 COOKIE_SECURE = bool(env('RENDER_EXTERNAL_URL')) or env('COOKIE_SECURE') == '1'
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
