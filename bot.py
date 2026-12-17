@@ -2,8 +2,8 @@
 """
 Telegram-бот «Полка» (aiogram 3, long polling).
 
+Каждый Telegram-чат привязывается к аккаунту сайта (код из «Подключить Telegram»).
 Сценарий: сначала описание (текстом или подписью), потом карточка.
-Запускается из app.py в том же процессе/контейнере, что и сайт.
 """
 import html
 import io
@@ -35,8 +35,13 @@ EMPTY_KB = InlineKeyboardMarkup(inline_keyboard=[])
 PENDING = {}
 
 
-def _owner_ok(chat_id):
-    return bool(core.OWNER_CHAT_ID) and str(chat_id) == str(core.OWNER_CHAT_ID)
+def _link_hint():
+    if core.SITE_URL:
+        return (
+            'Аккаунт не привязан. Откройте %s, войдите и нажмите «Подключить Telegram».'
+            % core.SITE_URL
+        )
+    return 'Аккаунт не привязан. Войдите на сайт и нажмите «Подключить Telegram».'
 
 
 def _kind_label(kind):
@@ -54,15 +59,6 @@ def _caption_text(item):
         lines.append('Обложка: %s' % html.escape(str(item['source_label'])))
     lines.append('Куда положить?')
     return '\n'.join(lines)[:1024]
-
-
-async def _deny(message):
-    text = (
-        '🔒 Это приватный бот.\n'
-        'Ваш chat_id: <code>%s</code>\n'
-        'Владелец должен указать его в переменной OWNER_CHAT_ID на хостинге.'
-    ) % message.chat.id
-    await message.answer(text, reply_markup=None)
 
 
 def _site_kb():
@@ -92,10 +88,25 @@ def _shelf_kb(item_id, shelves):
 
 @dp.message(Command('start', 'help'))
 async def cmd_start(message: Message):
-    if not _owner_ok(message.chat.id):
-        await _deny(message)
+    parts = (message.text or '').split(maxsplit=1)
+    payload = parts[1].strip() if len(parts) > 1 else ''
+    if payload:
+        user = await core.db_link_user_by_code(payload, message.chat.id)
+        if user:
+            await message.answer(
+                '✅ Telegram привязан к аккаунту «%s». Теперь присылай скриншоты.' % html.escape(user['username']),
+                reply_markup=_site_kb(),
+            )
+            await core.db_log(user['id'], user['username'], 'bot_linked', '', '')
+            return
+        await message.answer('Код не найден или устарел. Откройте сайт и нажмите «Подключить Telegram» ещё раз.')
         return
+
     PENDING.pop(message.chat.id, None)
+    user = await core.db_user_by_chat(message.chat.id)
+    if not user:
+        await message.answer(_link_hint())
+        return
     text = (
         '📚 <b>Полка</b>\n\n'
         'Пришли скриншот — кадр из фильма, обложку сериала или товар.\n'
@@ -108,14 +119,15 @@ async def cmd_start(message: Message):
 
 @dp.message(Command('cancel'))
 async def cmd_cancel(message: Message):
-    if not _owner_ok(message.chat.id):
-        await _deny(message)
+    user = await core.db_user_by_chat(message.chat.id)
+    if not user:
+        await message.answer(_link_hint())
         return
     PENDING.pop(message.chat.id, None)
     await message.answer('Отменил ожидание. Пришли скриншот и описание.')
 
 
-async def _process_media(message, file_id, caption):
+async def _process_media(message, file_id, caption, user):
     status = await message.answer('Смотрю скриншот…')
     try:
         buf = io.BytesIO()
@@ -125,11 +137,13 @@ async def _process_media(message, file_id, caption):
             raise ValueError('файл больше 15 МБ')
 
         result = await core.recognize_image(data, caption)
-        shelves = await core.db_list_shelves()
+        shelves = await core.db_list_shelves(user['id'])
         item = dict(result)
         item['chat_id'] = message.chat.id
+        item['user_id'] = user['id']
         item['shelf_id'] = int(shelves[0]['id']) if shelves else None
         item_id = await core.db_create_item(item)
+        await core.db_log(user['id'], user['username'], 'recognition', str(result.get('title') or ''))
 
         preview = await core.get_poster_bytes(result)
         await message.answer_photo(
@@ -151,8 +165,9 @@ async def _process_media(message, file_id, caption):
 
 @dp.message(F.photo | F.document)
 async def on_media(message: Message):
-    if not _owner_ok(message.chat.id):
-        await _deny(message)
+    user = await core.db_user_by_chat(message.chat.id)
+    if not user:
+        await message.answer(_link_hint())
         return
     if message.document and not (message.document.mime_type or '').startswith('image/'):
         await message.answer('Нужна картинка-скриншот (jpg/png/webp).')
@@ -164,13 +179,13 @@ async def on_media(message: Message):
     caption = (message.caption or '').strip()
     if caption:
         PENDING.pop(message.chat.id, None)
-        await _process_media(message, file.file_id, caption)
+        await _process_media(message, file.file_id, caption, user)
         return
 
     state = PENDING.get(message.chat.id)
     if state and state.get('type') == 'desc':
         PENDING.pop(message.chat.id, None)
-        await _process_media(message, file.file_id, state['text'])
+        await _process_media(message, file.file_id, state['text'], user)
         return
 
     PENDING[message.chat.id] = {'type': 'photo', 'file_id': file.file_id}
@@ -182,8 +197,9 @@ async def on_media(message: Message):
 
 @dp.message(F.text)
 async def on_text(message: Message):
-    if not _owner_ok(message.chat.id):
-        await _deny(message)
+    user = await core.db_user_by_chat(message.chat.id)
+    if not user:
+        await message.answer(_link_hint())
         return
     text = (message.text or '').strip()
     if text.startswith('/'):
@@ -192,7 +208,7 @@ async def on_text(message: Message):
     state = PENDING.get(message.chat.id)
     if state and state.get('type') == 'photo':
         PENDING.pop(message.chat.id, None)
-        await _process_media(message, state['file_id'], text)
+        await _process_media(message, state['file_id'], text, user)
         return
     PENDING[message.chat.id] = {'type': 'desc', 'text': text}
     await message.answer('Описание принял. Теперь пришли скриншот. Передумал — /cancel.')
@@ -201,14 +217,15 @@ async def on_text(message: Message):
 @dp.callback_query(F.data.startswith('confirm:'))
 async def cb_confirm(cq: CallbackQuery):
     chat_id = cq.message.chat.id if cq.message else (cq.from_user.id if cq.from_user else 0)
-    if not _owner_ok(chat_id):
-        await cq.answer('Нет доступа', show_alert=True)
+    user = await core.db_user_by_chat(chat_id)
+    if not user:
+        await cq.answer('Аккаунт не привязан', show_alert=True)
         return
     try:
         _, sid, shelf_ids = cq.data.split(':')
         item_id = int(sid)
         shelf_id = int(shelf_ids)
-        row = await core.db_activate(item_id, shelf_id)
+        row = await core.db_activate(item_id, shelf_id, user['id'])
         if not row:
             await cq.answer('Полка не найдена')
             return
@@ -224,6 +241,8 @@ async def cb_confirm(cq: CallbackQuery):
             ])
         if cq.message and hasattr(cq.message, 'edit_caption'):
             await cq.message.edit_caption(caption=cap, reply_markup=kb)
+        await core.db_log(user['id'], user['username'], 'item_added',
+                          '%s → %s' % (row['title'] or '', label), '')
         await cq.answer('Добавлено на полку «%s»' % label)
     except Exception:  # noqa: B902
         log.exception('confirm failed')
@@ -233,12 +252,18 @@ async def cb_confirm(cq: CallbackQuery):
 @dp.callback_query(F.data.startswith('delete:'))
 async def cb_delete(cq: CallbackQuery):
     chat_id = cq.message.chat.id if cq.message else (cq.from_user.id if cq.from_user else 0)
-    if not _owner_ok(chat_id):
-        await cq.answer('Нет доступа', show_alert=True)
+    user = await core.db_user_by_chat(chat_id)
+    if not user:
+        await cq.answer('Аккаунт не привязан', show_alert=True)
         return
     try:
         item_id = int(cq.data.split(':')[1])
-        await core.db_delete(item_id)
+        row = await core.db_get(item_id)
+        if not row or row['user_id'] != user['id']:
+            await cq.answer('Карточка не найдена')
+            return
+        await core.db_delete(item_id, user['id'])
+        await core.db_log(user['id'], user['username'], 'item_deleted', str(row['title'] or ''), '')
         if cq.message:
             try:
                 cap = ((getattr(cq.message, 'caption', None) or '') + '\n\n✖️ Удалено')[:1024]
@@ -256,8 +281,9 @@ async def cb_delete(cq: CallbackQuery):
 
 @dp.message()
 async def on_other(message: Message):
-    if not _owner_ok(message.chat.id):
-        await _deny(message)
+    user = await core.db_user_by_chat(message.chat.id)
+    if not user:
+        await message.answer(_link_hint())
         return
     await message.answer('Я понимаю скриншоты-картинки. Пришли фото, затем описание текстом.')
 
