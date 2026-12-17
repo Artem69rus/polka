@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: polka
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: OWNER_CHAT_ID
+        sync: false
+      - key: TMDB_API_KEY
+        sync: false
+      - key: SITE_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
