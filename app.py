@@ -22,7 +22,7 @@ import re
 import secrets
 from contextlib import asynccontextmanager
 from difflib import SequenceMatcher
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qsl, quote_plus, urlencode, urlparse, urlunparse
 
 import httpx
 
@@ -71,12 +71,19 @@ TMDB_IMG = 'https://image.tmdb.org/t/p/w500'
 DB = {'pool': None}
 
 SCHEMA_SQL = """
+create table if not exists shelves (
+    id bigserial primary key,
+    name text not null,
+    position int not null default 0,
+    created_at timestamptz not null default now()
+);
 create table if not exists items (
     id bigserial primary key,
     chat_id bigint,
     status text not null default 'pending',
     kind text not null default 'movie',
     shelf text not null default 'watch',
+    shelf_id bigint,
     title text not null,
     subtitle text not null default '',
     overview text not null default '',
@@ -89,10 +96,19 @@ create table if not exists items (
     facts jsonb not null default '[]'::jsonb,
     conf int not null default 0,
     rating text,
+    price text,
+    buy_links jsonb not null default '[]'::jsonb,
     created_at timestamptz not null default now()
 );
 create index if not exists items_active_idx on items(status, created_at desc);
 """
+
+_MIGRATIONS = (
+    'alter table items add column if not exists shelf_id bigint',
+    'alter table items add column if not exists price text',
+    "alter table items add column if not exists buy_links jsonb not null default '[]'::jsonb",
+    'create index if not exists items_shelf_idx on items(shelf_id)',
+)
 
 
 def _clean_dsn(dsn):
@@ -116,6 +132,17 @@ async def db_connect():
     )
     async with DB['pool'].acquire() as con:
         await con.execute(SCHEMA_SQL)
+        for stmt in _MIGRATIONS:
+            await con.execute(stmt)
+        shelves_count = await con.fetchval('select count(*) from shelves')
+        if not shelves_count:
+            await con.execute("insert into shelves(name, position) values ('Посмотреть', 0), ('Купить', 1)")
+        await con.execute(
+            """update items set shelf_id = coalesce(
+                   (select id from shelves where name = case when items.shelf = 'buy' then 'Купить' else 'Посмотреть' end order by id limit 1),
+                   (select id from shelves order by position, id limit 1)
+               ) where shelf_id is null"""
+        )
     log.info('База данных готова')
 
 
@@ -141,27 +168,29 @@ async def with_db(fn, *args, **kwargs):
 async def db_create_item(d):
     row = await with_db(
         lambda con: con.fetchrow(
-            """insert into items(chat_id, status, kind, shelf, title, subtitle, overview,
+            """insert into items(chat_id, status, kind, shelf_id, title, subtitle, overview,
                                  poster_url, cover, shot, fallback, source_label, source_url,
-                                 facts, conf, rating)
+                                 facts, conf, rating, price, buy_links)
                values($1, 'pending', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-                      $13::jsonb, $14, $15)
+                      $13::jsonb, $14, $15, $16, $17::jsonb)
                returning id""",
-            d.get('chat_id'), d['kind'], d['shelf'], d['title'], d.get('subtitle') or '',
+            d.get('chat_id'), d['kind'], d.get('shelf_id'), d['title'], d.get('subtitle') or '',
             d.get('overview') or '', d.get('poster_url'), d.get('cover'), d.get('shot'),
             d.get('fallback'), d.get('source_label') or '', d.get('source_url'),
             json.dumps(d.get('facts') or [], ensure_ascii=False), int(d.get('conf') or 0),
-            d.get('rating'),
+            d.get('rating'), d.get('price'), json.dumps(d.get('buy_links') or [], ensure_ascii=False),
         )
     )
     return row['id']
 
 
-async def db_activate(item_id, shelf):
+async def db_activate(item_id, shelf_id):
     return await with_db(
         lambda con: con.fetchrow(
-            "update items set status='active', shelf=$2 where id=$1 returning id, title, kind, shelf",
-            item_id, shelf,
+            """update items i set status='active', shelf_id=$2
+               from shelves s where i.id=$1 and s.id=$2
+               returning i.id, i.title, i.kind, s.name as shelf_name""",
+            item_id, shelf_id,
         )
     )
 
@@ -177,16 +206,78 @@ async def db_get(item_id):
 async def db_list_active():
     return await with_db(
         lambda con: con.fetch(
-            """select id, kind, shelf, title, subtitle, overview, poster_url,
-                      source_label, source_url, facts, conf, rating, created_at,
-                      (cover is not null) as has_cover,
-                      (shot is not null) as has_shot
-               from items
-               where status='active'
-               order by created_at desc
-               limit 400"""
+            """select i.id, i.kind, i.shelf_id, s.name as shelf_name, i.title, i.subtitle,
+                      i.overview, i.poster_url, i.source_label, i.source_url, i.facts,
+                      i.conf, i.rating, i.price, i.buy_links, i.created_at,
+                      (i.cover is not null) as has_cover,
+                      (i.shot is not null) as has_shot
+               from items i
+               left join shelves s on s.id = i.shelf_id
+               where i.status='active'
+               order by i.created_at desc
+               limit 500"""
         )
     )
+
+
+async def db_list_shelves():
+    return await with_db(
+        lambda con: con.fetch(
+            """select s.id, s.name, s.position,
+                      (select count(*) from items i
+                        where i.shelf_id = s.id and i.status='active') as item_count
+               from shelves s
+               order by s.position, s.id"""
+        )
+    )
+
+
+async def db_shelf_get(sid):
+    return await with_db(lambda con: con.fetchrow('select id, name from shelves where id=$1', sid))
+
+
+async def db_shelf_by_name(name):
+    return await with_db(
+        lambda con: con.fetchrow('select id, name from shelves where lower(name)=lower($1) limit 1', name)
+    )
+
+
+async def db_add_shelf(name):
+    return await with_db(
+        lambda con: con.fetchrow(
+            """insert into shelves(name, position)
+               values($1, coalesce((select max(position)+1 from shelves), 0))
+               returning id, name, position""",
+            name,
+        )
+    )
+
+
+async def db_rename_shelf(sid, name):
+    return await with_db(
+        lambda con: con.fetchrow('update shelves set name=$2 where id=$1 returning id, name, position', sid, name)
+    )
+
+
+async def db_delete_shelf(sid):
+    async def op(con):
+        target = await con.fetchrow(
+            'select id, name from shelves where id<>$1 order by position, id limit 1', sid
+        )
+        if target:
+            moved = await con.fetchval(
+                'with u as (update items set shelf_id=$2 where shelf_id=$1 returning 1) select count(*) from u',
+                sid, target['id'],
+            )
+        else:
+            moved = await con.fetchval(
+                'with u as (update items set shelf_id=null where shelf_id=$1 returning 1) select count(*) from u',
+                sid,
+            )
+        await con.execute('delete from shelves where id=$1', sid)
+        return moved, (target['name'] if target else None)
+
+    return await with_db(op)
 
 
 async def db_cleanup():
@@ -570,6 +661,56 @@ def _ddg_images_sync(query):
         return []
 
 
+PRICE_RE = re.compile(
+    r'(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{2,8})\s*(?:₽|руб(?:\.|\s|лей|ля)?|р\.)(?!\s*/\s*мес)',
+    re.I,
+)
+
+
+def build_market_links(query):
+    q = (query or '').strip()
+    if not q:
+        return []
+    enc = quote_plus(q)
+    return [
+        {'label': 'Ozon', 'url': 'https://www.ozon.ru/search/?text=' + enc},
+        {'label': 'Wildberries', 'url': 'https://www.wildberries.ru/catalog/0/search.aspx?search=' + enc},
+        {'label': 'Я.Маркет', 'url': 'https://market.yandex.ru/search?text=' + enc},
+    ]
+
+
+def _ddg_text_sync(query):
+    try:
+        try:
+            from ddgs import DDGS
+        except ImportError:
+            from duckduckgo_search import DDGS
+        with DDGS() as ddgs:
+            return list(ddgs.text(query=query, region='ru-ru', safesearch='moderate', max_results=5))
+    except Exception as e:  # noqa: B902
+        log.warning('ddg text failed: %s', e)
+        return []
+
+
+async def estimate_price(query):
+    """Приблизительная цена: медиана чисел с «₽» из сниппетов веб-поиска."""
+    if not query:
+        return None
+    results = await asyncio.to_thread(_ddg_text_sync, '%s цена' % query)
+    vals = []
+    for r in results[:5]:
+        txt = '%s %s' % (r.get('title') or '', r.get('body') or '')
+        for m in PRICE_RE.finditer(txt):
+            n = int(re.sub(r'\D', '', m.group(1)))
+            if 100 <= n <= 300000:
+                vals.append(n)
+    if not vals:
+        return None
+    vals.sort()
+    mid = vals[len(vals) // 2]
+    return '≈ ' + format(mid, ',').replace(',', ' ') + ' ₽'
+
+
 async def product_search(http, query, prefer_query_title=True):
     if not query:
         return None
@@ -623,6 +764,8 @@ async def product_search(http, query, prefer_query_title=True):
                 'facts': facts,
                 'conf': 82 if r.get('title') else 74,
                 'rating': None,
+                'price': None,
+                'buy_links': build_market_links(query),
             }
         except Exception as e:  # noqa: B902
             log.info('product candidate failed: %s', e)
@@ -634,9 +777,10 @@ async def product_search(http, query, prefer_query_title=True):
 # Главная функция распознавания
 # --------------------------------------------------------------------------
 DEFAULT_RESULT = {
-    'kind': 'movie', 'shelf': 'watch', 'title': 'Без названия', 'subtitle': '',
+    'kind': 'movie', 'title': 'Без названия', 'subtitle': '',
     'overview': '', 'poster_url': None, 'cover': None, 'source_label': '',
     'source_url': None, 'facts': [], 'conf': 0, 'rating': None,
+    'price': None, 'buy_links': [],
 }
 
 
@@ -680,8 +824,7 @@ async def recognize_image(data, caption):
             kind = 'movie'
         result = {
             'kind': kind,
-            'shelf': 'buy' if kind == 'product' else 'watch',
-            'title': (query or 'Без названия')[:80],
+            'title': (query or ('Товар' if kind == 'product' else 'Без названия'))[:80],
             'subtitle': 'в сети не нашлось — оставлю ваш скриншот',
             'overview': '',
             'poster_url': None,
@@ -691,10 +834,20 @@ async def recognize_image(data, caption):
             'facts': [['Источник', 'ваш скриншот']],
             'conf': 40,
             'rating': None,
+            'price': None,
+            'buy_links': [],
         }
 
     out = dict(DEFAULT_RESULT)
     out.update(result)
+    if out.get('kind') == 'product' and query:
+        if not out.get('buy_links'):
+            out['buy_links'] = build_market_links(query)
+        if not out.get('price'):
+            try:
+                out['price'] = await estimate_price(query)
+            except Exception as e:  # noqa: B902
+                log.info('price estimate failed: %s', e)
     out['shot'] = shot
     out['fallback'] = fallback
     out['query'] = query
@@ -766,7 +919,11 @@ app = FastAPI(title='Полка', lifespan=lifespan)
 
 
 class ShelfPatch(BaseModel):
-    shelf: str
+    shelf_id: int | None = None
+
+
+class ShelfName(BaseModel):
+    name: str
 
 
 def check_auth(
@@ -790,6 +947,25 @@ def _row_facts(row):
     return facts or []
 
 
+def _row_links(row):
+    links = row['buy_links']
+    if isinstance(links, str):
+        try:
+            return json.loads(links)
+        except Exception:  # noqa: B902
+            return []
+    return links or []
+
+
+def _clean_shelf_name(raw):
+    name = re.sub(r'\s+', ' ', (raw or '').strip())
+    if not name:
+        raise HTTPException(status_code=400, detail='Введите название полки')
+    if len(name) > 40:
+        raise HTTPException(status_code=400, detail='Название — до 40 символов')
+    return name
+
+
 @app.get('/api/items')
 async def api_items(_: None = Depends(check_auth)):
     rows = await db_list_active()
@@ -800,7 +976,8 @@ async def api_items(_: None = Depends(check_auth)):
         items.append({
             'id': r['id'],
             'kind': r['kind'],
-            'shelf': r['shelf'],
+            'shelf_id': r['shelf_id'],
+            'shelf_name': r['shelf_name'] or '',
             'title': r['title'],
             'subtitle': r['subtitle'] or '',
             'overview': r['overview'] or '',
@@ -811,6 +988,8 @@ async def api_items(_: None = Depends(check_auth)):
             'facts': _row_facts(r),
             'conf': r['conf'] or 0,
             'rating': r['rating'],
+            'price': r['price'],
+            'buy_links': _row_links(r),
             'created_at': r['created_at'].isoformat() if r['created_at'] else '',
             'has_shot': bool(r['has_shot']),
         })
@@ -846,12 +1025,15 @@ async def api_shot(item_id: int, _: None = Depends(check_auth)):
 
 @app.patch('/api/items/{item_id}')
 async def api_patch(item_id: int, body: ShelfPatch, _: None = Depends(check_auth)):
-    if body.shelf not in ('watch', 'buy'):
-        raise HTTPException(status_code=400, detail='shelf должен быть watch или buy')
+    if body.shelf_id is None:
+        raise HTTPException(status_code=400, detail='Нужно указать shelf_id')
+    shelf = await db_shelf_get(body.shelf_id)
+    if not shelf:
+        raise HTTPException(status_code=404, detail='Полка не найдена')
     row = await with_db(
         lambda con: con.fetchrow(
-            "update items set shelf=$2, status='active' where id=$1 returning id",
-            item_id, body.shelf,
+            "update items set shelf_id=$2, status='active' where id=$1 returning id",
+            item_id, body.shelf_id,
         )
     )
     if not row:
@@ -863,6 +1045,44 @@ async def api_patch(item_id: int, body: ShelfPatch, _: None = Depends(check_auth
 async def api_delete(item_id: int, _: None = Depends(check_auth)):
     await db_delete(item_id)
     return {'ok': True}
+
+
+@app.get('/api/shelves')
+async def api_shelves(_: None = Depends(check_auth)):
+    rows = await db_list_shelves()
+    return {'shelves': [
+        {'id': r['id'], 'name': r['name'], 'position': r['position'], 'count': int(r['item_count'] or 0)}
+        for r in rows
+    ]}
+
+
+@app.post('/api/shelves')
+async def api_shelf_add(body: ShelfName, _: None = Depends(check_auth)):
+    name = _clean_shelf_name(body.name)
+    if await db_shelf_by_name(name):
+        raise HTTPException(status_code=409, detail='Полка с таким названием уже есть')
+    row = await db_add_shelf(name)
+    return {'shelf': {'id': row['id'], 'name': row['name'], 'position': row['position'], 'count': 0}}
+
+
+@app.patch('/api/shelves/{sid}')
+async def api_shelf_rename(sid: int, body: ShelfName, _: None = Depends(check_auth)):
+    name = _clean_shelf_name(body.name)
+    if not await db_shelf_get(sid):
+        raise HTTPException(status_code=404, detail='Полка не найдена')
+    dup = await db_shelf_by_name(name)
+    if dup and int(dup['id']) != sid:
+        raise HTTPException(status_code=409, detail='Полка с таким названием уже есть')
+    row = await db_rename_shelf(sid, name)
+    return {'shelf': {'id': row['id'], 'name': row['name']}}
+
+
+@app.delete('/api/shelves/{sid}')
+async def api_shelf_delete(sid: int, _: None = Depends(check_auth)):
+    if not await db_shelf_get(sid):
+        raise HTTPException(status_code=404, detail='Полка не найдена')
+    moved, moved_to = await db_delete_shelf(sid)
+    return {'ok': True, 'moved': int(moved or 0), 'moved_to': moved_to or ''}
 
 
 @app.get('/api/config')
