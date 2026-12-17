@@ -43,9 +43,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 import pytesseract
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+log = logging.getLogger('polka')
 logging.getLogger('httpx').setLevel(logging.WARNING)
 logging.getLogger('httpcore').setLevel(logging.WARNING)
-
 
 
 # --------------------------------------------------------------------------
