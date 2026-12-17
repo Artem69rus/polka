@@ -32,20 +32,24 @@ body::before{
 button{font-family:inherit}
 [hidden]{display:none !important}
 
-/* ---------- gate ---------- */
+/* ---------- auth screen ---------- */
 .gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
-.gate-card{width:min(420px,100%);background:linear-gradient(180deg,#221b14,#1a140e);border:1px solid #3c2f21;border-radius:22px;padding:34px 30px 28px;box-shadow:0 40px 80px -30px #000;text-align:center;animation:rise .4s cubic-bezier(.2,.8,.2,1)}
+.gate-card{width:min(420px,100%);background:linear-gradient(180deg,#221b14,#1a140e);border:1px solid #3c2f21;border-radius:22px;padding:32px 30px 26px;box-shadow:0 40px 80px -30px #000;text-align:center;animation:rise .4s cubic-bezier(.2,.8,.2,1)}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}}
-.gate-card .logo-mark{width:56px;height:56px;margin-bottom:4px}
-.gate-card h1{margin:4px 0 0;font-family:var(--serif);font-weight:400;font-size:26px;letter-spacing:.34em}
-.gate-sub{margin:10px 0 24px;font-size:13px;line-height:1.55;color:var(--muted)}
-.gate-label{display:block;text-align:left;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin-bottom:7px}
-.gate-input{width:100%;background:#14100c;border:1px solid #3a2e21;border-radius:12px;color:var(--ink);font-size:15px;padding:12px 14px;outline:none;transition:.2s}
+.gate-card .logo-mark{width:56px;height:56px;margin-bottom:2px}
+.gate-card h1{margin:4px 0 16px;font-family:var(--serif);font-weight:400;font-size:26px;letter-spacing:.34em}
+.auth-tabs{display:inline-flex;gap:4px;background:#14100c;border:1px solid var(--line-soft);border-radius:999px;padding:4px;margin-bottom:18px}
+.auth-tab{border:0;background:transparent;color:var(--muted);font-size:12.5px;padding:8px 16px;border-radius:999px;cursor:pointer;transition:.18s}
+.auth-tab:hover{color:var(--ink)}
+.auth-tab.active{background:var(--ink);color:#1a140d}
+.auth-form{text-align:left}
+.gate-label{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:12px 0 6px}
+.gate-input{width:100%;background:#14100c;border:1px solid #3a2e21;border-radius:12px;color:var(--ink);font-size:14px;padding:11px 13px;outline:none;transition:.2s}
 .gate-input:focus{border-color:var(--amber);box-shadow:0 0 0 3px #f0a24b22}
-.gate-btn{width:100%;margin-top:12px;background:var(--amber);color:#1c1207;border:0;border-radius:12px;font-size:14px;font-weight:700;padding:13px 16px;cursor:pointer;transition:.2s}
+.gate-btn{width:100%;margin-top:16px;background:var(--amber);color:#1c1207;border:0;border-radius:12px;font-size:14px;font-weight:700;padding:13px 16px;cursor:pointer;transition:.2s}
 .gate-btn:hover{background:#ffb461}
 .gate-btn:disabled{opacity:.6;cursor:default}
-.gate-err{min-height:18px;margin:12px 0 0;font-size:12px;color:#e0907a}
+.gate-err{min-height:18px;margin:12px 0 0;font-size:12px;color:#e0907a;text-align:center}
 
 /* ---------- header ---------- */
 .top{max-width:1320px;margin:0 auto;padding:26px 28px 8px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
@@ -70,9 +74,10 @@ button{font-family:inherit}
 .steps{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:9px;font-size:12.5px;line-height:1.5;color:#cfc2ac}
 .steps b{color:var(--ink)}
 .steps li::marker{font-family:var(--mono);color:var(--amber);font-size:11px}
-.tg-btn{display:block;text-align:center;margin-top:16px;background:var(--amber);color:#1c1207;text-decoration:none;font-size:13px;font-weight:700;padding:11px 14px;border-radius:11px;transition:.2s}
+.tg-btn{display:block;width:100%;text-align:center;margin-top:16px;background:var(--amber);color:#1c1207;text-decoration:none;font-size:13px;font-weight:700;padding:11px 14px;border-radius:11px;transition:.2s;border:0;cursor:pointer}
 .tg-btn:hover{background:#ffb461}
-.tg-btn.disabled{background:#2a2219;color:var(--faint);pointer-events:none}
+.tg-status{margin-top:16px;text-align:center;font-size:12px;color:var(--sage);border:1px dashed #3a4d3d;border-radius:11px;padding:10px 12px}
+.tg-status.off{color:var(--faint);border-color:#3a2e21}
 
 /* ---------- shelf ---------- */
 .shelf-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
@@ -150,8 +155,10 @@ button{font-family:inherit}
 .btn.danger{color:#f0b3a3;border-color:#5a2e24;background:#2a1612}
 .btn.danger:hover{background:#3a1d17;border-color:#7d4132}
 
-/* ---------- shelves manager ---------- */
+/* ---------- shelves manager / edit / admin ---------- */
 .sheet.mgr-sheet{display:block;max-width:540px}
+.sheet.edit-sheet{display:block;max-width:560px}
+.sheet.admin-sheet{display:block;max-width:780px}
 .mgr-title{font-family:var(--serif);font-weight:400;font-size:24px;margin:0 0 16px}
 .mgr-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .mgr-row input{flex:1;min-width:0;background:#14100c;border:1px solid #3a2e21;border-radius:10px;color:var(--ink);font-size:13px;padding:9px 11px;outline:none}
@@ -167,6 +174,23 @@ button{font-family:inherit}
 .mgr-add input{flex:1;min-width:0;background:#14100c;border:1px solid #3a2e21;border-radius:10px;color:var(--ink);font-size:13px;padding:10px 11px;outline:none}
 .mgr-add input:focus{border-color:var(--amber)}
 
+.edit-form label{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);margin-bottom:12px}
+.edit-form input,.edit-form textarea,.edit-form select{display:block;width:100%;margin-top:6px;background:#14100c;border:1px solid #3a2e21;border-radius:10px;color:var(--ink);font-family:var(--sans);font-size:13px;padding:10px 11px;outline:none;resize:vertical}
+.edit-form input:focus,.edit-form textarea:focus,.edit-form select:focus{border-color:var(--amber)}
+.edit-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.edit-row{grid-template-columns:1fr}}
+.edit-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:6px}
+
+.adm-h{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin:20px 0 9px;font-weight:400}
+.adm-list{max-height:280px;overflow-y:auto;border:1px solid #32271b;border-radius:12px;padding:8px 10px}
+.adm-user{padding:8px 2px;border-bottom:1px dashed #2c2319;font-size:13px}
+.adm-user:last-child{border-bottom:0}
+.adm-badge{font-family:var(--mono);font-size:8px;text-transform:uppercase;letter-spacing:.06em;color:#1c1207;background:var(--amber);border-radius:999px;padding:2px 6px;vertical-align:middle}
+.adm-meta{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.45}
+.adm-log{font-size:11.5px;line-height:1.5;padding:5px 2px;border-bottom:1px dashed #2c2319;color:#d6cab5}
+.adm-log:last-child{border-bottom:0}
+.adm-time{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-right:4px}
+
 .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--amber);color:#1c1207;font-size:13px;padding:10px 18px;border-radius:999px;box-shadow:0 16px 30px -12px #000;transition:.3s;z-index:60}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
@@ -179,7 +203,7 @@ button{font-family:inherit}
 <body>
 
 <div class="gate" id="gate">
-  <form class="gate-card" id="gateForm" autocomplete="off">
+  <div class="gate-card">
     <svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true">
       <rect x="4" y="38" width="40" height="4" rx="2" fill="#f0a24b"/>
       <rect x="8" y="14" width="9" height="24" rx="1.5" fill="#c98a3f"/>
@@ -187,12 +211,28 @@ button{font-family:inherit}
       <rect x="30" y="18" width="9" height="20" rx="1.5" fill="#8a5f2c"/>
     </svg>
     <h1>ПОЛКА</h1>
-    <p class="gate-sub">Введите пароль, чтобы открыть полки.</p>
-    <label class="gate-label" for="gatePass">Пароль</label>
-    <input class="gate-input" id="gatePass" type="password" placeholder="••••••••" autocomplete="current-password">
-    <button class="gate-btn" type="submit" id="gateBtn">Открыть полки</button>
+    <div class="auth-tabs">
+      <button class="auth-tab active" type="button" data-auth="login">Вход</button>
+      <button class="auth-tab" type="button" data-auth="register">Регистрация</button>
+    </div>
+    <form class="auth-form" id="loginForm" autocomplete="on">
+      <label class="gate-label" for="loginUser">Логин</label>
+      <input class="gate-input" id="loginUser" autocomplete="username" placeholder="admin">
+      <label class="gate-label" for="loginPass">Пароль</label>
+      <input class="gate-input" id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••">
+      <button class="gate-btn" type="submit">Войти</button>
+    </form>
+    <form class="auth-form" id="regForm" autocomplete="off" hidden>
+      <label class="gate-label" for="regUser">Логин</label>
+      <input class="gate-input" id="regUser" autocomplete="username" placeholder="латиница, 3–24 символа">
+      <label class="gate-label" for="regPass">Пароль</label>
+      <input class="gate-input" id="regPass" type="password" autocomplete="new-password" placeholder="минимум 6 символов">
+      <label class="gate-label" for="regPass2">Пароль ещё раз</label>
+      <input class="gate-input" id="regPass2" type="password" autocomplete="new-password">
+      <button class="gate-btn" type="submit">Создать аккаунт</button>
+    </form>
     <p class="gate-err" id="gateErr" role="alert"></p>
-  </form>
+  </div>
 </div>
 
 <div id="app" hidden>
@@ -208,13 +248,14 @@ button{font-family:inherit}
     </div>
     <div class="top-actions">
       <button class="btn-top" id="shelvesBtn" type="button">Полки</button>
+      <button class="btn-top" id="adminBtn" type="button" hidden>Админ</button>
       <button class="btn-top" id="refreshBtn" type="button">Обновить</button>
       <button class="btn-top" id="logoutBtn" type="button">Выйти</button>
     </div>
   </header>
 
   <main class="layout">
-    <aside class="side">
+    <aside class="side" id="side">
       <div class="how">
         <div class="how-head">
           <div class="avatar" aria-hidden="true">П</div>
@@ -225,7 +266,7 @@ button{font-family:inherit}
           <li><b>Напиши, что это</b>: «это фильм Дюна» или «кошелёк, купить».</li>
           <li><b>Выбери полку</b> кнопкой под карточкой.</li>
         </ol>
-        <a class="tg-btn disabled" id="tgBtn" target="_blank" rel="noopener">Ссылка на бота не настроена</a>
+        <div id="tgBox"></div>
       </div>
     </aside>
 
@@ -251,9 +292,18 @@ button{font-family:inherit}
 (function(){
   'use strict';
 
-  var KEY = 'polka_site_key';
   var KIND = { movie: 'Фильм', series: 'Сериал', product: 'Товар' };
-  var state = { key: '', items: [], shelves: [], filter: 'all', cfg: { bot_username: '' }, pollTimer: null, lastJson: null };
+  var ACTIONS = {
+    register: 'Регистрация', login: 'Вход', login_failed: 'Неудачный вход', logout: 'Выход',
+    recognition: 'Распознавание', item_added: 'Карточка добавлена', item_edited: 'Карточка изменена',
+    item_deleted: 'Карточка удалена', shelf_added: 'Полка создана', shelf_renamed: 'Полка переименована',
+    shelf_deleted: 'Полка удалена', bot_linked: 'Telegram привязан'
+  };
+
+  var state = {
+    user: null, items: [], shelves: [], filter: 'all',
+    cfg: { bot_username: '' }, pollTimer: null, lastJson: null
+  };
   var modalId = null;
   var managerOpen = false;
   var lastFocus = null;
@@ -275,26 +325,18 @@ button{font-family:inherit}
     });
   }
 
-  function imgUrl(p){
-    if(!p) return '';
-    if(p.charAt(0) !== '/') return p;
-    return p + (p.indexOf('?') >= 0 ? '&' : '?') + 'key=' + encodeURIComponent(state.key);
-  }
-
   function api(path, opts){
     opts = opts || {};
-    opts.headers = Object.assign({ 'X-Site-Key': state.key }, opts.headers || {});
     return fetch(path, opts).then(function(r){
-      if(r.status === 401){
-        var e = new Error('auth'); e.code = 'auth'; throw e;
-      }
       var ct = r.headers.get('content-type') || '';
       if(!r.ok){
         return (ct.indexOf('json') >= 0 ? r.json() : Promise.resolve({}))
           .catch(function(){ return {}; })
           .then(function(d){
-            var e = new Error((d && d.detail) ? d.detail : ('HTTP ' + r.status));
+            var detail = (d && d.detail) ? d.detail : ('HTTP ' + r.status);
+            var e = new Error(detail);
             e.status = r.status;
+            if(r.status === 401 && detail !== 'Неверный логин или пароль') e.code = 'auth';
             throw e;
           });
       }
@@ -302,65 +344,132 @@ button{font-family:inherit}
     });
   }
 
-  /* ---------- вход ---------- */
+  /* ---------- вход / регистрация ---------- */
   function showGate(msg){
     appEl.hidden = true;
     gate.hidden = false;
     $('#gateErr').textContent = msg || '';
-    setTimeout(function(){ try { $('#gatePass').focus(); } catch(e){} }, 60);
+    setTimeout(function(){ try { $('#loginUser').focus(); } catch(e){} }, 60);
   }
   function showApp(){
     gate.hidden = true;
     appEl.hidden = false;
   }
+  function gateError(msg){ $('#gateErr').textContent = msg || ''; }
 
-  async function loadConfig(){
+  $$('.auth-tab').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      $$('.auth-tab').forEach(function(b){ b.classList.toggle('active', b === btn); });
+      var mode = btn.dataset.auth;
+      $('#loginForm').hidden = mode !== 'login';
+      $('#regForm').hidden = mode !== 'register';
+      gateError('');
+    });
+  });
+
+  $('#loginForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    var u = $('#loginUser').value.trim();
+    var p = $('#loginPass').value;
+    if(!u || !p){ gateError('Введите логин и пароль'); return; }
     try {
-      var c = await api('/api/config');
-      state.cfg = c || {};
-    } catch(e) {}
-    applyConfig();
+      var d = await api('/api/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: u, password: p })
+      });
+      state.user = d.user;
+      state.cfg.bot_username = d.bot_username || '';
+      applyUserUI();
+      $('#loginPass').value = '';
+      gateError('');
+      await fetchData();
+      renderAll();
+      showApp();
+      startPolling();
+    } catch(err){
+      gateError(err.message || 'Не получилось войти');
+    }
+  });
+
+  $('#regForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    var u = $('#regUser').value.trim();
+    var p = $('#regPass').value;
+    var p2 = $('#regPass2').value;
+    if(!u || !p){ gateError('Заполните логин и пароль'); return; }
+    if(p !== p2){ gateError('Пароли не совпадают'); return; }
+    try {
+      var d = await api('/api/register', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: u, password: p })
+      });
+      state.user = d.user;
+      state.cfg.bot_username = d.bot_username || '';
+      applyUserUI();
+      $('#regPass').value = '';
+      $('#regPass2').value = '';
+      gateError('');
+      await fetchData();
+      renderAll();
+      showApp();
+      startPolling();
+    } catch(err){
+      gateError(err.message || 'Не получилось зарегистрироваться');
+    }
+  });
+
+  function applyUserUI(){
+    var u = state.user;
+    var adminBtn = $('#adminBtn');
+    if(adminBtn) adminBtn.hidden = !(u && u.is_admin);
+    renderTgBox();
   }
 
-  function applyConfig(){
-    var u = state.cfg.bot_username;
-    var tg = $('#tgBtn');
-    if(u){
-      tg.href = 'https://t.me/' + encodeURIComponent(u);
-      tg.classList.remove('disabled');
-      tg.textContent = 'Открыть бота @' + u + ' ↗';
+  function renderTgBox(){
+    var box = $('#tgBox');
+    if(!box) return;
+    var u = state.user;
+    if(u && u.tg_chat_id){
+      box.innerHTML = '<div class="tg-status">Telegram подключён ✓</div>';
+      return;
+    }
+    if(state.cfg.bot_username){
+      box.innerHTML = '<button class="tg-btn" id="tgLinkBtn" type="button">Подключить Telegram</button>';
     } else {
-      tg.removeAttribute('href');
-      tg.classList.add('disabled');
-      tg.textContent = 'Ссылка на бота не настроена';
+      box.innerHTML = '<div class="tg-status off">Бот пока не запущен</div>';
     }
   }
 
-  async function fetchAll(){
+  async function connectTelegram(){
+    var w = window.open('', '_blank');
+    try {
+      var d = await api('/api/telegram/link', { method: 'POST' });
+      if(w) w.location.href = d.url; else window.location.href = d.url;
+      toast('Откройте Telegram и нажмите Start');
+    } catch(err){
+      if(w) w.close();
+      toast(err.message || 'Не получилось');
+    }
+  }
+
+  /* ---------- данные ---------- */
+  async function loadMe(){
+    var d = await api('/api/me');
+    state.user = d.user;
+    state.cfg.bot_username = d.bot_username || '';
+    applyUserUI();
+  }
+
+  async function fetchData(){
     var res = await Promise.all([api('/api/items'), api('/api/shelves')]);
     state.items = res[0].items || [];
     state.shelves = res[1].shelves || [];
-    state.lastJson = JSON.stringify([state.items, state.shelves]);
+    state.lastJson = JSON.stringify([state.items, state.shelves, state.user]);
     if(state.filter !== 'all' && !state.shelves.some(function(s){ return s.id === state.filter; })){
       state.filter = 'all';
     }
   }
 
-  async function tryKey(k){
-    var old = state.key;
-    state.key = k;
-    try {
-      await fetchAll();
-      await loadConfig();
-      return true;
-    } catch(e){
-      state.key = old;
-      if(e.code === 'auth') return false;
-      throw e;
-    }
-  }
-
-  /* ---------- полки ---------- */
   function renderTabs(){
     var data = [{ id: 'all', name: 'Все' }].concat(state.shelves.map(function(s){
       return { id: s.id, name: s.name };
@@ -391,7 +500,7 @@ button{font-family:inherit}
     return '<button class="card" type="button" data-id="' + it.id + '" aria-label="Открыть карточку: ' + esc(it.title) + '"' +
       (animate ? ' style="animation-delay:' + (i * 70) + 'ms"' : '') + '>' +
       '<span class="poster">' +
-        '<img src="' + esc(imgUrl(it.poster)) + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="' + esc(imgUrl(it.fallback)) + '" data-label="' + esc(label) + '">' +
+        '<img src="' + esc(it.poster) + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="' + esc(it.fallback) + '" data-label="' + esc(label) + '">' +
         '<span class="kind' + (it.kind === 'product' ? ' buy' : '') + '">' + esc(KIND[it.kind] || 'Вещь') + '</span>' +
       '</span>' +
       '<span class="c-title">' + esc(it.title) + '</span>' +
@@ -459,12 +568,19 @@ button{font-family:inherit}
 
   /* ---------- обновление ---------- */
   async function refresh(){
-    if(!state.key) return;
+    if(!state.user) return;
     try {
-      var res = await Promise.all([api('/api/items'), api('/api/shelves')]);
+      var res = await Promise.all([api('/api/items'), api('/api/shelves'), api('/api/me')]);
       var items = res[0].items || [];
       var shelves = res[1].shelves || [];
-      var sig = JSON.stringify([items, shelves]);
+      var me = res[2];
+      var userChanged = JSON.stringify(me.user) !== JSON.stringify(state.user);
+      if(userChanged){
+        state.user = me.user;
+        state.cfg.bot_username = me.bot_username || '';
+        applyUserUI();
+      }
+      var sig = JSON.stringify([items, shelves, me.user]);
       if(sig !== state.lastJson){
         state.lastJson = sig;
         state.items = items;
@@ -482,12 +598,9 @@ button{font-family:inherit}
     } catch(e){
       if(e.code === 'auth'){
         stopPolling();
-        state.key = '';
-        try { localStorage.removeItem(KEY); } catch(err){}
-        showGate('Сессия истекла — введите пароль снова.');
-        return;
+        state.user = null;
+        showGate('Сессия истекла — войдите снова.');
       }
-      if(e && e.status === 503) toast('Пароль на сервере не настроен');
     }
   }
 
@@ -502,6 +615,12 @@ button{font-family:inherit}
   }
 
   /* ---------- карточка ---------- */
+  function linkChips(list){
+    return (list || []).map(function(l){
+      return '<a class="buy-chip" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + ' ↗</a>';
+    }).join('');
+  }
+
   function openModal(id){
     var it = state.items.filter(function(x){ return x.id === id; })[0];
     if(!it) return;
@@ -516,10 +635,10 @@ button{font-family:inherit}
       return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>';
     }).join('');
 
-    var links = (it.buy_links || []).map(function(l){
-      return '<a class="buy-chip" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + ' ↗</a>';
-    }).join('');
-    var linksBlock = links ? '<div class="buy-links"><span class="lbl">Купить</span>' + links + '</div>' : '';
+    var watchHtml = linkChips(it.watch_links);
+    var buyHtml = linkChips(it.buy_links);
+    var watchBlock = watchHtml ? '<div class="buy-links"><span class="lbl">Смотреть</span>' + watchHtml + '</div>' : '';
+    var buyBlock = buyHtml ? '<div class="buy-links"><span class="lbl">Купить</span>' + buyHtml + '</div>' : '';
 
     var shelfBox = '';
     if(state.shelves.length){
@@ -537,14 +656,14 @@ button{font-family:inherit}
       : '';
     var label = (it.title || '?').charAt(0).toUpperCase();
     var shot = it.has_shot
-      ? '<div class="ov-shot-label">ваш скриншот</div><div class="ov-shot"><img src="' + esc(imgUrl('/api/shot/' + it.id)) + '" alt="Ваш скриншот" loading="lazy" referrerpolicy="no-referrer"></div>'
+      ? '<div class="ov-shot-label">ваш скриншот</div><div class="ov-shot"><img src="/api/shot/' + it.id + '" alt="Ваш скриншот" loading="lazy" referrerpolicy="no-referrer"></div>'
       : '';
 
     sheet.setAttribute('aria-label', 'Карточка: ' + it.title);
     sheet.innerHTML =
       '<button class="ov-close" type="button" id="ovClose" aria-label="Закрыть">✕</button>' +
       '<div class="ov-left">' +
-        '<div class="ov-poster"><img src="' + esc(imgUrl(it.poster)) + '" alt="" referrerpolicy="no-referrer" data-fallback="' + esc(imgUrl(it.fallback)) + '" data-label="' + esc(label) + '"></div>' +
+        '<div class="ov-poster"><img src="' + esc(it.poster) + '" alt="" referrerpolicy="no-referrer" data-fallback="' + esc(it.fallback) + '" data-label="' + esc(label) + '"></div>' +
         shot +
       '</div>' +
       '<div class="ov-right">' +
@@ -553,9 +672,11 @@ button{font-family:inherit}
         '<p class="ov-meta">' + esc(it.subtitle || '') + '</p>' +
         (it.overview ? '<p class="ov-desc">' + esc(it.overview) + '</p>' : '') +
         (facts ? '<dl class="facts">' + facts + '</dl>' : '') +
-        linksBlock +
+        watchBlock +
+        buyBlock +
         shelfBox +
         '<div class="ov-actions">' +
+          '<button class="btn" type="button" id="ovEdit">Редактировать</button>' +
           '<button class="btn danger" type="button" id="ovRemove">Убрать с полки</button>' +
           sourceBtn +
           '<button class="btn ghost" type="button" id="ovClose2">Закрыть</button>' +
@@ -578,6 +699,68 @@ button{font-family:inherit}
       try { lastFocus.focus(); } catch(e){}
     }
     lastFocus = null;
+  }
+
+  /* ---------- редактирование карточки ---------- */
+  function openEdit(id){
+    var it = state.items.filter(function(x){ return x.id === id; })[0];
+    if(!it) return;
+    modalId = id;
+    managerOpen = false;
+    sheet.className = 'sheet edit-sheet';
+    var kindOpts = [['movie', 'Фильм'], ['series', 'Сериал'], ['product', 'Товар']].map(function(k){
+      return '<option value="' + k[0] + '"' + (it.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>';
+    }).join('');
+    var shelfOpts = '';
+    if(!it.shelf_id) shelfOpts += '<option value="" selected>Без полки</option>';
+    state.shelves.forEach(function(s){
+      shelfOpts += '<option value="' + s.id + '"' + (it.shelf_id === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+    });
+    sheet.setAttribute('aria-label', 'Редактировать карточку');
+    sheet.innerHTML =
+      '<button class="ov-close" type="button" id="ovClose" aria-label="Закрыть">✕</button>' +
+      '<h2 class="mgr-title">Редактировать карточку</h2>' +
+      '<form id="editForm" class="edit-form">' +
+        '<label>Название<input id="edTitle" maxlength="200" value="' + esc(it.title) + '"></label>' +
+        '<label>Подзаголовок<input id="edSubtitle" maxlength="300" value="' + esc(it.subtitle || '') + '"></label>' +
+        '<label>Описание<textarea id="edOverview" rows="4" maxlength="3000">' + esc(it.overview || '') + '</textarea></label>' +
+        '<div class="edit-row">' +
+          '<label>Цена<input id="edPrice" maxlength="40" value="' + esc(it.price || '') + '" placeholder="≈ 1 290 ₽"></label>' +
+          '<label>Тип<select id="edKind">' + kindOpts + '</select></label>' +
+        '</div>' +
+        (state.shelves.length ? '<label>Полка<select id="edShelf">' + shelfOpts + '</select></label>' : '') +
+        '<div class="edit-actions">' +
+          '<button class="btn" type="submit">Сохранить</button>' +
+          '<button class="btn ghost" type="button" id="edCancel">Отмена</button>' +
+        '</div>' +
+      '</form>';
+    overlay.hidden = false;
+    document.body.style.overflow = 'hidden';
+    try { $('#edTitle').focus(); } catch(e){}
+  }
+
+  async function saveEdit(){
+    var it = state.items.filter(function(x){ return x.id === modalId; })[0];
+    if(!it) return;
+    var payload = {
+      title: $('#edTitle').value,
+      subtitle: $('#edSubtitle').value,
+      overview: $('#edOverview').value,
+      price: $('#edPrice').value,
+      kind: $('#edKind').value
+    };
+    var sel = $('#edShelf');
+    if(sel && sel.value) payload.shelf_id = parseInt(sel.value, 10);
+    try {
+      await api('/api/items/' + it.id, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      await refresh();
+      openModal(it.id);
+      toast('Сохранено');
+    } catch(err){
+      toast(err.message || 'Не получилось сохранить');
+    }
   }
 
   async function removeItem(id){
@@ -639,8 +822,7 @@ button{font-family:inherit}
     if(!name){ toast('Введите название'); return; }
     try {
       await api('/api/shelves/' + id, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: name })
       });
       await refresh();
@@ -665,6 +847,59 @@ button{font-family:inherit}
     }
   }
 
+  /* ---------- админ ---------- */
+  function fmtDate(s){
+    if(!s) return '—';
+    try {
+      return new Date(s).toLocaleString('ru-RU', {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+    } catch(e){ return s; }
+  }
+
+  async function openAdmin(){
+    managerOpen = false;
+    modalId = null;
+    lastFocus = document.activeElement;
+    sheet.className = 'sheet admin-sheet';
+    sheet.setAttribute('aria-label', 'Администрирование');
+    sheet.innerHTML =
+      '<button class="ov-close" type="button" id="ovClose" aria-label="Закрыть">✕</button>' +
+      '<h2 class="mgr-title">Администрирование</h2>' +
+      '<h3 class="adm-h">Пользователи</h3>' +
+      '<div class="adm-list" id="admUsers">Загрузка…</div>' +
+      '<h3 class="adm-h">Последние действия</h3>' +
+      '<div class="adm-list" id="admLogs">Загрузка…</div>';
+    overlay.hidden = false;
+    document.body.style.overflow = 'hidden';
+    try { $('#ovClose').focus(); } catch(e){}
+    try {
+      var res = await Promise.all([api('/api/admin/users'), api('/api/admin/logs?limit=150')]);
+      var users = res[0].users || [];
+      var logs = res[1].logs || [];
+      var uHtml = users.map(function(u){
+        return '<div class="adm-user"><div><b>' + esc(u.username) + '</b>' +
+          (u.is_admin ? ' <span class="adm-badge">админ</span>' : '') + '</div>' +
+          '<div class="adm-meta">регистрация: ' + esc(fmtDate(u.created_at)) +
+          ' · вход: ' + esc(u.last_login_at ? fmtDate(u.last_login_at) : '—') +
+          ' · Telegram: ' + (u.tg_linked ? 'да' : 'нет') +
+          ' · карточек: ' + u.item_count + '</div></div>';
+      }).join('') || '<div class="adm-meta">Пользователей нет</div>';
+      var lHtml = logs.map(function(l){
+        return '<div class="adm-log"><span class="adm-time">' + esc(fmtDate(l.created_at)) + '</span> ' +
+          '<b>' + esc(l.username || '—') + '</b> — ' + esc(ACTIONS[l.action] || l.action) +
+          (l.detail ? ': ' + esc(l.detail) : '') + '</div>';
+      }).join('') || '<div class="adm-meta">Записей нет</div>';
+      var uEl = $('#admUsers');
+      var lEl = $('#admLogs');
+      if(uEl) uEl.innerHTML = uHtml;
+      if(lEl) lEl.innerHTML = lHtml;
+    } catch(err){
+      var uEl2 = $('#admUsers');
+      if(uEl2) uEl2.innerHTML = '<div class="adm-meta">' + esc(err.message || 'Ошибка загрузки') + '</div>';
+    }
+  }
+
   function openBot(){
     var u = state.cfg.bot_username;
     if(u) window.open('https://t.me/' + encodeURIComponent(u), '_blank', 'noopener');
@@ -672,41 +907,16 @@ button{font-family:inherit}
   }
 
   /* ---------- события ---------- */
-  $('#gateForm').addEventListener('submit', async function(e){
-    e.preventDefault();
-    var val = $('#gatePass').value.trim();
-    if(!val){ $('#gateErr').textContent = 'Введите пароль'; return; }
-    var btn = $('#gateBtn');
-    btn.disabled = true;
-    btn.textContent = 'Проверяю…';
-    try {
-      var ok = await tryKey(val);
-      if(ok){
-        try { localStorage.setItem(KEY, val); } catch(err){}
-        $('#gatePass').value = '';
-        $('#gateErr').textContent = '';
-        renderAll();
-        showApp();
-        startPolling();
-      } else {
-        $('#gateErr').textContent = 'Пароль не подошёл';
-      }
-    } catch(err){
-      $('#gateErr').textContent = 'Сервер не отвечает. Попробуйте через минуту.';
-    }
-    btn.disabled = false;
-    btn.textContent = 'Открыть полки';
-  });
-
-  $('#logoutBtn').addEventListener('click', function(){
+  $('#logoutBtn').addEventListener('click', async function(){
     stopPolling();
     closeModal(true);
-    state.key = '';
+    try { await api('/api/logout', { method: 'POST' }); } catch(e){}
+    state.user = null;
     state.items = [];
     state.shelves = [];
     state.lastJson = null;
     state.filter = 'all';
-    try { localStorage.removeItem(KEY); } catch(e){}
+    applyUserUI();
     showGate('');
   });
 
@@ -716,6 +926,11 @@ button{font-family:inherit}
   });
 
   $('#shelvesBtn').addEventListener('click', function(){ openManager(); });
+  $('#adminBtn').addEventListener('click', function(){ openAdmin(); });
+
+  $('#side').addEventListener('click', function(e){
+    if(e.target.closest('#tgLinkBtn')) connectTelegram();
+  });
 
   tabsEl.addEventListener('click', function(e){
     var tab = e.target.closest('.tab');
@@ -737,6 +952,10 @@ button{font-family:inherit}
 
   sheet.addEventListener('click', function(e){
     if(e.target.closest('#ovClose') || e.target.closest('#ovClose2')){ closeModal(); return; }
+    if(e.target.closest('#edCancel')){
+      if(modalId != null) openModal(modalId);
+      return;
+    }
     if(managerOpen){
       var row = e.target.closest('.mgr-row');
       if(row){
@@ -746,6 +965,7 @@ button{font-family:inherit}
       }
       return;
     }
+    if(e.target.closest('#ovEdit') && modalId != null){ openEdit(modalId); return; }
     if(e.target.closest('#ovRemove') && modalId != null){ removeItem(modalId); return; }
   });
 
@@ -758,22 +978,26 @@ button{font-family:inherit}
   });
 
   sheet.addEventListener('submit', async function(e){
-    if(!e.target || e.target.id !== 'mgrAdd') return;
-    e.preventDefault();
-    var inp = e.target.querySelector('input');
-    var name = (inp && inp.value || '').trim();
-    if(!name){ toast('Введите название'); return; }
-    try {
-      await api('/api/shelves', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name })
-      });
-      await refresh();
-      openManager();
-      toast('Полка создана');
-    } catch(err){
-      toast(err.message || 'Не получилось создать');
+    if(!e.target) return;
+    if(e.target.id === 'mgrAdd'){
+      e.preventDefault();
+      var inp = e.target.querySelector('input');
+      var name = (inp && inp.value || '').trim();
+      if(!name){ toast('Введите название'); return; }
+      try {
+        await api('/api/shelves', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: name })
+        });
+        await refresh();
+        openManager();
+        toast('Полка создана');
+      } catch(err){
+        toast(err.message || 'Не получилось создать');
+      }
+    } else if(e.target.id === 'editForm'){
+      e.preventDefault();
+      await saveEdit();
     }
   });
 
@@ -782,17 +1006,13 @@ button{font-family:inherit}
   });
 
   document.addEventListener('visibilitychange', function(){
-    if(document.visibilityState === 'visible' && state.key && overlay.hidden) refresh();
-  });
-
-  $('#tgBtn').addEventListener('click', function(e){
-    if(this.classList.contains('disabled')){ e.preventDefault(); toast('Ссылка на бота не настроена'); }
+    if(document.visibilityState === 'visible' && state.user && overlay.hidden) refresh();
   });
 
   var resizeTimer = null;
   window.addEventListener('resize', function(){
     if(resizeTimer) clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function(){ if(state.key) renderShelf(false); }, 150);
+    resizeTimer = setTimeout(function(){ if(state.user) renderShelf(false); }, 150);
   });
 
   function toast(text){
@@ -804,27 +1024,20 @@ button{font-family:inherit}
 
   /* ---------- старт ---------- */
   (async function init(){
-    var saved = '';
-    try { saved = localStorage.getItem(KEY) || ''; } catch(e){}
-    if(saved){
-      state.key = saved;
-      try {
-        await fetchAll();
-        await loadConfig();
-        renderAll();
-        showApp();
-        startPolling();
-        return;
-      } catch(err){
-        if(err.code !== 'auth'){
-          showGate('Сервер просыпается. Введите пароль ещё раз через минуту.');
-          state.key = '';
-          return;
-        }
+    try {
+      await loadMe();
+      await fetchData();
+      renderAll();
+      showApp();
+      startPolling();
+    } catch(err){
+      state.user = null;
+      if(err && err.code === 'auth'){
+        showGate('');
+      } else {
+        showGate('Сервер просыпается. Введите логин и пароль через минуту.');
       }
     }
-    state.key = '';
-    showGate(saved ? 'Сессия устарела — введите пароль снова.' : '');
   })();
 })();
 </script>
