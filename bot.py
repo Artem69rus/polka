@@ -52,12 +52,17 @@ def _caption_text(item):
     if item.get('source_label'):
         lines.append(f"Обложка: {html.escape(str(item['source_label']))}")
     buy_links = item.get('buy_links') or []
-        if item.get('kind') == 'game' and buy_links:
+    kind = item.get('kind')
+    if kind == 'game' and buy_links:
         first = buy_links[0]
         if first.get('url'):
             lbl = html.escape(str(first.get('label') or 'Ссылка'))
             url = html.escape(str(first['url']))
             lines.append(f'Купить: <a href="{url}">{lbl}</a>')
+    elif kind == 'product' and item.get('source_url'):
+        lbl = html.escape(str(item.get('source_label') or 'Ссылка'))
+        url = html.escape(str(item['source_url']))
+        lines.append(f'Купить: <a href="{url}">{lbl}</a>')
     lines.append('Куда положить?')
     return '\n'.join(lines)[:1024]
 
@@ -85,6 +90,13 @@ def _shelf_kb(item_id, shelves):
         rows.append(cur)
     rows.append([InlineKeyboardButton(text='✖️ Удалить', callback_data=f'delete:{item_id}')])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def _pick_preview(result):
+    if result.get('source_label') == 'ваш скриншот':
+        return result.get('shot') or result.get('fallback')
+    preview = await core.get_poster_bytes(result)
+    return preview or result.get('shot') or result.get('fallback')
 
 
 @dp.message(Command('start', 'help'))
@@ -146,7 +158,7 @@ async def _process_media(message, file_id, caption, user):
         item_id = await core.db_create_item(item)
         await core.db_log(user['id'], user['username'], 'recognition', str(result.get('title') or ''))
 
-        preview = await core.get_poster_bytes(result)
+        preview = await _pick_preview(result)
         await message.answer_photo(
             BufferedInputFile(preview or result['fallback'], filename='cover.jpg'),
             caption=_caption_text(result),
@@ -177,7 +189,7 @@ async def _process_market_url(message, url, user, hint_title=''):
         item_id = await core.db_create_item(item)
         await core.db_log(user['id'], user['username'], 'market_url', str(result.get('title') or url))
 
-        preview = await core.get_poster_bytes(result)
+        preview = await _pick_preview(result)
         await message.answer_photo(
             BufferedInputFile(preview or result['fallback'], filename='cover.jpg'),
             caption=_caption_text(result),
@@ -246,7 +258,6 @@ async def on_text(message: Message):
         hint_title = ' '.join(hint_title.split())[:140]
         await _process_market_url(message, url, user, hint_title=hint_title)
         return
-
 
     state = PENDING.get(message.chat.id)
     if state and state.get('type') == 'photo':
