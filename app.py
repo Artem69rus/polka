@@ -970,6 +970,7 @@ async def ai_recognize(image_bytes, caption):
         '{"kind":"movie|series|game|product|unknown","title":"точное название","query":"поисковый запрос",'
         '"description":"1–2 предложения о фильме/сериале/игре или о товаре","confidence":0-100}\n'
         'Правила: kind=movie — фильм, kind=series — сериал, kind=game — видеоигра (для игр только покупка, без «смотреть»), kind=product — товар.\n'
+        'Важно: если подпись пользователя содержит только жанр или категорию (например «аниме», «фильм», «сериал», «комедия», «игра»), используй её только как подсказку типа, а название и query бери строго со скриншота!\n'
         'Подпись пользователя: ' + (caption or '(пусто)')
     )
     url = f'[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){GEMINI_MODEL}:generateContent'
@@ -1310,8 +1311,10 @@ async def recognize_image(data, caption):
 
     parsed = parse_caption(caption or '')
     ocr_text = best_ocr_query(lines, im.width, im.height)
-    fallback_query = parsed['query'] or ocr_text
+    caption_query = '' if _is_genre_only_query(parsed['query']) else parsed['query']
+    fallback_query = ocr_text or caption_query
     query = fallback_query
+
 
     ai = await ai_recognize(data, caption)
     result = None
@@ -1321,7 +1324,7 @@ async def recognize_image(data, caption):
         ai_query = (ai.get('query') or ai.get('title') or '') if ai else ''
 
         if ai_kind in ('movie', 'series'):
-            q = ai_query or fallback_query
+            q = ai_query or ai_title or ocr_text or caption_query
             if q:
                 query = q
                 result = await tmdb_search(http, q, ai_kind)
