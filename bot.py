@@ -165,10 +165,10 @@ async def _process_media(message, file_id, caption, user):
             await message.answer('Не получилось обработать скриншот. Попробуйте ещё раз.')
 
 
-async def _process_market_url(message, url, user):
+async def _process_market_url(message, url, user, hint_title=''):
     status = await message.answer('Собираю карточку товара по ссылке…')
     try:
-        result = await core.recognize_marketplace_url(url)
+        result = await core.recognize_marketplace_url(url, hint_title=hint_title)
         shelves = await core.db_list_shelves(user['id'])
         item = dict(result)
         item['chat_id'] = message.chat.id
@@ -242,8 +242,11 @@ async def on_text(message: Message):
     url = core.extract_first_url(text)
     if url and core.is_marketplace_url(url):
         PENDING.pop(message.chat.id, None)
-        await _process_market_url(message, url, user)
+        hint_title = text.replace(url, '').strip(' \n\r\t-—|')
+        hint_title = ' '.join(hint_title.split())[:140]
+        await _process_market_url(message, url, user, hint_title=hint_title)
         return
+
 
     state = PENDING.get(message.chat.id)
     if state and state.get('type') == 'photo':
