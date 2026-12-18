@@ -59,10 +59,11 @@ def _caption_text(item):
             lbl = html.escape(str(first.get('label') or 'Ссылка'))
             url = html.escape(str(first['url']))
             lines.append(f'Купить: <a href="{url}">{lbl}</a>')
-    elif kind == 'product' and item.get('source_url'):
-        lbl = html.escape(str(item.get('source_label') or 'Ссылка'))
-        url = html.escape(str(item['source_url']))
-        lines.append(f'Купить: <a href="{url}">{lbl}</a>')
+    elif kind == 'product':
+        buy_url = (buy_links[0].get('url') if buy_links else '') or item.get('source_url') or ''
+        lbl = html.escape(str((buy_links[0].get('label') if buy_links else '') or item.get('source_label') or 'Ozon'))
+        if buy_url:
+            lines.append(f'Купить: <a href="{html.escape(str(buy_url))}">{lbl}</a>')
     lines.append('Куда положить?')
     return '\n'.join(lines)[:1024]
 
