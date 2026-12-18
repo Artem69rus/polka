@@ -847,7 +847,7 @@ def _extract_meta(html_text, names):
     return ''
 
 
-async def recognize_marketplace_url(url):
+async def recognize_marketplace_url(url, hint_title=''):
     """Создаёт карточку товара по ссылке на маркетплейс. В buy_links — только исходная ссылка."""
     source_label = 'Маркетплейс'
     try:
@@ -891,7 +891,9 @@ async def recognize_marketplace_url(url):
                         price = format(n, ',').replace(',', ' ') + ' ₽'
         except Exception as e:  # noqa: B902
             log.info('market url fetch failed: %s', e)
-
+        clean_hint = _clean_market_title(hint_title, source_label) if hint_title else ''
+        if clean_hint and (not title or title.startswith('Товар ·')):
+            title = clean_hint
         if not title:
             title = f'Товар · {source_label}'
 
@@ -912,6 +914,12 @@ async def recognize_marketplace_url(url):
                         cover = buf.getvalue()
             except Exception as e:  # noqa: B902
                 log.info('market og:image download failed: %s', e)
+             
+        if not cover and not title.startswith('Товар ·'):
+            short_q = ' '.join(title.split()[:6])
+            prod = await product_search(http, short_q, prefer_query_title=True)
+            if prod and prod.get('cover'):
+                cover = prod['cover']
 
         fallback = cover or make_text_fallback(title, subtitle=source_label)
         out = dict(DEFAULT_RESULT)
@@ -924,7 +932,7 @@ async def recognize_marketplace_url(url):
             'cover': cover,
             'shot': cover,
             'fallback': fallback,
-            'source_label': source_label,
+            'source_label': 'веб-поиск' if cover and not image_url else source_label,
             'source_url': url,
             'facts': [['Источник', source_label]],
             'conf': 85 if cover else 65,
