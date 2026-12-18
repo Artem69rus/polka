@@ -707,6 +707,20 @@ def make_fallback(clean, size=(600, 900)):
     bg.paste(fg, (x, y))
     return bg
 
+def _load_font(size):
+    from PIL import ImageFont
+    for path in (
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+        'C:/Windows/Fonts/arial.ttf',
+    ):
+        if os.path.isfile(path):
+            try:
+                return ImageFont.truetype(path, size)
+            except Exception:  # noqa: B902
+                pass
+    return ImageFont.load_default()
 
 def make_text_fallback(title, subtitle='товар', size=(600, 900)):
     W, H = size
@@ -714,8 +728,10 @@ def make_text_fallback(title, subtitle='товар', size=(600, 900)):
     d = ImageDraw.Draw(im)
     d.rectangle([28, 28, W - 28, H - 28], outline=(120, 90, 52), width=2)
     txt = (title or 'Товар').strip()[:56]
-    d.text((64, H // 2 - 40), txt, fill=(245, 225, 190))
-    d.text((64, H // 2 + 12), subtitle, fill=(180, 145, 95))
+    font_title = _load_font(30)
+    font_sub = _load_font(22)
+    d.text((64, H // 2 - 48), txt, fill=(245, 225, 190), font=font_title)
+    d.text((64, H // 2 + 12), subtitle, fill=(180, 145, 95), font=font_sub)
     buf = io.BytesIO()
     im.save(buf, 'JPEG', quality=84, optimize=True)
     return buf.getvalue()
@@ -848,7 +864,41 @@ def _extract_meta(html_text, names):
             return html.unescape(m.group(1)).strip()
     return ''
 
+def _wb_basket_num(nm_id):
+    ranges = (
+        (14399999, 1), (28799999, 2), (43199999, 3), (71999999, 4), (100799999, 5),
+        (106999999, 6), (111599999, 7), (116999999, 8), (131999999, 9), (160199999, 10),
+        (165999999, 11), (191999999, 12), (204599999, 13), (218999999, 14), (240599999, 15),
+        (262199999, 16), (283799999, 17), (305399999, 18), (326999999, 19), (348599999, 20),
+        (370199999, 21),
+    )
+    for limit, basket in ranges:
+        if nm_id <= limit:
+            return basket
+    return 22
 
+def _wb_image_candidates(*urls):
+    nm = None
+    for u in urls:
+        m = re.search(r'/catalog/(\d+)/', u or '')
+        if m:
+            nm = int(m.group(1))
+            break
+    if not nm:
+        return []
+    vol = nm // 100000
+    part = nm // 1000
+    b = _wb_basket_num(nm)
+    hosts = [f'basket-{b:02d}.wbbasket.ru']
+    for extra in (b + 1, b - 1, b + 2, b + 3):
+        if 1 <= extra <= 35 and f'basket-{extra:02d}.wbbasket.ru' not in hosts:
+            hosts.append(f'basket-{extra:02d}.wbbasket.ru')
+    out = []
+    for h in hosts:
+        out.append(f'https://{h}/vol{vol}/part{part}/{nm}/images/big/1.webp')
+        out.append(f'https://{h}/vol{vol}/part{part}/{nm}/images/big/1.jpg')
+    return out
+ 
 async def recognize_marketplace_url(url, hint_title=''):
     """Создаёт карточку товара по ссылке на маркетплейс. В buy_links — только исходная ссылка."""
     source_label = 'Маркетплейс'
@@ -866,6 +916,7 @@ async def recognize_marketplace_url(url, hint_title=''):
     title = ''
     image_url = ''
     price = None
+    resolved_url = url
 
     timeout = httpx.Timeout(12.0, connect=6.0)
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
@@ -878,6 +929,7 @@ async def recognize_marketplace_url(url, hint_title=''):
                     'Accept-Language': 'ru-RU,ru;q=0.9',
                 },
             )
+            resolved_url = str(r.url)
             if r.status_code == 200 and r.text:
                 body = r.text[:250000]
                 meta_title = _extract_meta(body, ('og:title', 'twitter:title'))
@@ -885,7 +937,7 @@ async def recognize_marketplace_url(url, hint_title=''):
                 title = _clean_market_title(meta_title or (m_title.group(1) if m_title else ''), source_label)
                 img_cand = _extract_meta(body, ('og:image', 'twitter:image'))
                 if img_cand:
-                    image_url = urljoin(str(r.url), img_cand)
+                    image_url = urljoin(resolved_url, img_cand)
                 m_price = PRICE_RE.search(html.unescape(body))
                 if m_price:
                     n = int(re.sub(r'\D', '', m_price.group(1)))
@@ -893,6 +945,7 @@ async def recognize_marketplace_url(url, hint_title=''):
                         price = format(n, ',').replace(',', ' ') + ' ₽'
         except Exception as e:  # noqa: B902
             log.info('market url fetch failed: %s', e)
+
         clean_hint = _clean_market_title(hint_title, source_label) if hint_title else ''
         if clean_hint and (not title or title.startswith('Товар ·')):
             title = clean_hint
@@ -904,7 +957,7 @@ async def recognize_marketplace_url(url, hint_title=''):
             try:
                 ir = await http.get(
                     image_url,
-                    headers={'User-Agent': 'Mozilla/5.0', 'Referer': url, 'Accept': 'image/*'},
+                    headers={'User-Agent': 'Mozilla/5.0', 'Referer': resolved_url, 'Accept': 'image/*'},
                     timeout=10,
                 )
                 if ir.status_code == 200 and 2500 <= len(ir.content) <= 8 * 1024 * 1024:
@@ -916,9 +969,8 @@ async def recognize_marketplace_url(url, hint_title=''):
                         cover = buf.getvalue()
             except Exception as e:  # noqa: B902
                 log.info('market og:image download failed: %s', e)
-             
-        # Не тянем случайные картинки из веб-поиска, если Ozon не отдал og:image.
-        # Попытка №2: запросить развёрнутый URL через HEAD/GET с мобильным User-Agent.
+
+        # Попытка №2: превью через TelegramBot User-Agent (без случайного веб-поиска).
         if not cover:
             try:
                 mr = await http.get(
@@ -929,10 +981,11 @@ async def recognize_marketplace_url(url, hint_title=''):
                     },
                     timeout=10,
                 )
+                resolved_url = str(mr.url)
                 if mr.status_code == 200 and mr.text:
                     img2 = _extract_meta(mr.text[:250000], ('og:image', 'twitter:image'))
                     if img2:
-                        img2 = urljoin(str(mr.url), img2)
+                        img2 = urljoin(resolved_url, img2)
                         ir2 = await http.get(img2, headers={'User-Agent': 'Mozilla/5.0'}, timeout=10)
                         if ir2.status_code == 200 and 2500 <= len(ir2.content) <= 8 * 1024 * 1024:
                             im2 = load_image(ir2.content)
@@ -945,6 +998,23 @@ async def recognize_marketplace_url(url, hint_title=''):
             except Exception as e:  # noqa: B902
                 log.info('market tgbot preview fetch failed: %s', e)
 
+        # Попытка №3: для Wildberries тянем фото напрямую по артикулу nmId из ссылки.
+        if not cover and (source_label == 'Wildberries' or 'wildberries.ru' in resolved_url or 'wb.ru' in resolved_url):
+            for cand in _wb_image_candidates(resolved_url, url):
+                try:
+                    ir = await http.get(cand, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'image/*'}, timeout=8)
+                    if ir.status_code == 200 and 2500 <= len(ir.content) <= 8 * 1024 * 1024:
+                        im = load_image(ir.content)
+                        if min(im.size) >= 180:
+                            im.thumbnail((900, 900), LANCZOS)
+                            buf = io.BytesIO()
+                            im.save(buf, 'JPEG', quality=85, optimize=True)
+                            cover = buf.getvalue()
+                            image_url = cand
+                            break
+                except Exception:  # noqa: B902
+                    continue
+
         fallback = cover or make_text_fallback(title, subtitle=source_label)
         out = dict(DEFAULT_RESULT)
         out.update({
@@ -956,7 +1026,7 @@ async def recognize_marketplace_url(url, hint_title=''):
             'cover': cover,
             'shot': cover,
             'fallback': fallback,
-            'source_label': 'веб-поиск' if cover and not image_url else source_label,
+            'source_label': source_label,
             'source_url': url,
             'facts': [['Источник', source_label]],
             'conf': 85 if cover else 65,
