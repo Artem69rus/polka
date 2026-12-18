@@ -3,7 +3,8 @@
 Telegram-бот «Полка» (aiogram 3, long polling).
 
 Каждый Telegram-чат привязывается к аккаунту сайта (код из «Подключить Telegram»).
-Сценарий: сначала описание (текстом или подписью), потом карточка.
+Сценарий: сначала описание (текстом или подписью), потом карточка —
+либо сразу ссылка на маркетплейс → карточка товара и выбор полки.
 """
 import html
 import io
@@ -28,7 +29,7 @@ log = logging.getLogger('polka.bot')
 bot = Bot(token=core.BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 dp = Dispatcher()
 
-KIND_LABEL = {'movie': 'Фильм', 'series': 'Сериал', 'product': 'Товар'}
+KIND_LABEL = {'movie': 'Фильм', 'series': 'Сериал', 'game': 'Игра', 'product': 'Товар'}
 EMPTY_KB = InlineKeyboardMarkup(inline_keyboard=[])
 
 # что ждём от пользователя: {'type': 'photo', 'file_id': ...} или {'type': 'desc', 'text': ...}
@@ -57,6 +58,17 @@ def _caption_text(item):
         lines.append('Цена: %s' % html.escape(str(item['price'])))
     if item.get('source_label'):
         lines.append('Обложка: %s' % html.escape(str(item['source_label'])))
+    buy_links = item.get('buy_links') or []
+    if item.get('kind') in ('game', 'product') and buy_links:
+        shop_parts = []
+        for lk in buy_links[:3]:
+            if lk.get('url'):
+                shop_parts.append('<a href="%s">%s</a>' % (
+                    html.escape(str(lk['url'])),
+                    html.escape(str(lk.get('label') or 'Магазин')),
+                ))
+        if shop_parts:
+            lines.append('Купить: ' + ' · '.join(shop_parts))
     lines.append('Куда положить?')
     return '\n'.join(lines)[:1024]
 
@@ -94,7 +106,8 @@ async def cmd_start(message: Message):
         user = await core.db_link_user_by_code(payload, message.chat.id)
         if user:
             await message.answer(
-                '✅ Telegram привязан к аккаунту «%s». Теперь присылай скриншоты.' % html.escape(user['username']),
+                '✅ Telegram привязан к аккаунту «%s». Теперь присылай скриншоты или ссылки на товары.'
+                % html.escape(user['username']),
                 reply_markup=_site_kb(),
             )
             await core.db_log(user['id'], user['username'], 'bot_linked', '', '')
@@ -109,9 +122,8 @@ async def cmd_start(message: Message):
         return
     text = (
         '📚 <b>Полка</b>\n\n'
-        'Пришли скриншот — кадр из фильма, обложку сериала или товар.\n'
-        'Потом напиши, что это: «это фильм Дюна» или «кошелёк, купить» — так я не перепутаю.\n\n'
-        'Я найду оригинальную обложку, а если не найду — аккуратно обрежу скриншот и поставлю его.\n'
+        'Пришли скриншот — кадр из фильма, обложку сериала, игру или товар.\n'
+        'Или кинь ссылку на Ozon, Wildberries или Яндекс Маркет — сразу создам карточку товара.\n\n'
         'Потом выбери полку кнопкой под карточкой.'
     )
     await message.answer(text, reply_markup=_site_kb())
@@ -124,7 +136,7 @@ async def cmd_cancel(message: Message):
         await message.answer(_link_hint())
         return
     PENDING.pop(message.chat.id, None)
-    await message.answer('Отменил ожидание. Пришли скриншот и описание.')
+    await message.answer('Отменил ожидание. Пришли скриншот, описание или ссылку на товар.')
 
 
 async def _process_media(message, file_id, caption, user):
@@ -161,6 +173,36 @@ async def _process_media(message, file_id, caption, user):
             await status.edit_text('Не получилось обработать скриншот: %s\nПопробуйте ещё раз.' % html.escape(str(e)[:200]))
         except Exception:  # noqa: B902
             await message.answer('Не получилось обработать скриншот. Попробуйте ещё раз.')
+
+
+async def _process_market_url(message, url, user):
+    status = await message.answer('Собираю карточку товара по ссылке…')
+    try:
+        result = await core.recognize_marketplace_url(url)
+        shelves = await core.db_list_shelves(user['id'])
+        item = dict(result)
+        item['chat_id'] = message.chat.id
+        item['user_id'] = user['id']
+        item['shelf_id'] = int(shelves[0]['id']) if shelves else None
+        item_id = await core.db_create_item(item)
+        await core.db_log(user['id'], user['username'], 'market_url', str(result.get('title') or url))
+
+        preview = await core.get_poster_bytes(result)
+        await message.answer_photo(
+            BufferedInputFile(preview or result['fallback'], filename='cover.jpg'),
+            caption=_caption_text(result),
+            reply_markup=_shelf_kb(item_id, shelves),
+        )
+        try:
+            await status.delete()
+        except Exception:  # noqa: B902
+            pass
+    except Exception as e:  # noqa: B902
+        log.exception('Не удалось обработать ссылку маркетплейса')
+        try:
+            await status.edit_text('Не получилось обработать ссылку: %s' % html.escape(str(e)[:200]))
+        except Exception:  # noqa: B902
+            await message.answer('Не получилось обработать ссылку.')
 
 
 @dp.message(F.photo | F.document)
@@ -205,6 +247,13 @@ async def on_text(message: Message):
     if text.startswith('/'):
         await message.answer('Команды: /start — начать заново, /cancel — отменить ожидание.')
         return
+
+    url = core.extract_first_url(text)
+    if url and core.is_marketplace_url(url):
+        PENDING.pop(message.chat.id, None)
+        await _process_market_url(message, url, user)
+        return
+
     state = PENDING.get(message.chat.id)
     if state and state.get('type') == 'photo':
         PENDING.pop(message.chat.id, None)
@@ -285,7 +334,7 @@ async def on_other(message: Message):
     if not user:
         await message.answer(_link_hint())
         return
-    await message.answer('Я понимаю скриншоты-картинки. Пришли фото, затем описание текстом.')
+    await message.answer('Я понимаю скриншоты-картинки и ссылки на маркетплейсы. Пришли фото или ссылку.')
 
 
 async def start_polling():
