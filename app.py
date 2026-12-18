@@ -917,11 +917,33 @@ async def recognize_marketplace_url(url, hint_title=''):
             except Exception as e:  # noqa: B902
                 log.info('market og:image download failed: %s', e)
              
-        if not cover and not title.startswith('Товар ·'):
-            short_q = ' '.join(title.split()[:6])
-            prod = await product_search(http, short_q, prefer_query_title=True)
-            if prod and prod.get('cover'):
-                cover = prod['cover']
+        # Не тянем случайные картинки из веб-поиска, если Ozon не отдал og:image.
+        # Попытка №2: запросить развёрнутый URL через HEAD/GET с мобильным User-Agent.
+        if not cover:
+            try:
+                mr = await http.get(
+                    url,
+                    headers={
+                        'User-Agent': 'TelegramBot (like TwitterBot)',
+                        'Accept': 'text/html,*/*',
+                    },
+                    timeout=10,
+                )
+                if mr.status_code == 200 and mr.text:
+                    img2 = _extract_meta(mr.text[:250000], ('og:image', 'twitter:image'))
+                    if img2:
+                        img2 = urljoin(str(mr.url), img2)
+                        ir2 = await http.get(img2, headers={'User-Agent': 'Mozilla/5.0'}, timeout=10)
+                        if ir2.status_code == 200 and 2500 <= len(ir2.content) <= 8 * 1024 * 1024:
+                            im2 = load_image(ir2.content)
+                            if min(im2.size) >= 180:
+                                im2.thumbnail((900, 900), LANCZOS)
+                                buf2 = io.BytesIO()
+                                im2.save(buf2, 'JPEG', quality=85, optimize=True)
+                                cover = buf2.getvalue()
+                                image_url = img2
+            except Exception as e:  # noqa: B902
+                log.info('market tgbot preview fetch failed: %s', e)
 
         fallback = cover or make_text_fallback(title, subtitle=source_label)
         out = dict(DEFAULT_RESULT)
