@@ -1297,6 +1297,18 @@ def _minimal_result(kind, title, description, conf):
         'buy_links': [],
         'watch_links': [],
     }
+GENRE_ONLY_WORDS = {
+    'аниме', 'anime', 'дорама', 'dorama', 'мультфильм', 'мультик', 'мульт',
+    'фильм', 'кино', 'сериал', 'сериалы', 'игра', 'игры', 'товар', 'товары',
+    'комедия', 'боевик', 'триллер', 'ужасы', 'хоррор', 'драма', 'фантастика',
+    'фэнтези', 'детектив', 'мелодрама', 'документалка', 'документальный',
+    'shorts', 'ova', 'ona', 'покупка', 'купить', 'посмотреть',
+}
+
+
+def _is_genre_only_query(query):
+    words = [w.lower().replace('ё', 'е') for w in re.findall(r'[A-Za-zА-Яа-яЁё0-9]+', query or '')]
+    return bool(words) and all(w in GENRE_ONLY_WORDS for w in words)
 
 
 async def recognize_image(data, caption):
