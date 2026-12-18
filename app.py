@@ -770,6 +770,8 @@ def best_ocr_query(lines, w, h):
             continue
         if re.search(r'^\d{1,2}:\d{2}', low) and len(low) < 20:
             continue
+        if re.search(r'\b\d+[.,]?\d*\s*(тыс|млн|k|m)\b', low):
+            continue
         words = [
             wd for wd in re.findall(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-\.']+", t)
             if wd.lower().replace('ё', 'е') not in STOPWORDS
@@ -1402,9 +1404,13 @@ async def recognize_image(data, caption):
                 ai_title = (ai.get('title') if ai else '') or ''
                 ai_desc = (ai.get('description') if ai else '') or ''
                 result = _minimal_result(kind, ai_title or query, ai_desc, (ai.get('confidence') if ai else 0) or 40)
+                result['cover'] = None
+                result['poster_url'] = None
+                result['buy_links'] = []
                 result['subtitle'] = 'в сети не нашлось — оставлю ваш скриншот'
                 result['source_label'] = 'ваш скриншот'
                 result['facts'] = [['Источник', 'ваш скриншот']]
+
 
     out = dict(DEFAULT_RESULT)
     out.update(result)
@@ -1417,7 +1423,11 @@ async def recognize_image(data, caption):
     elif out.get('kind') in ('movie', 'series') and not out.get('watch_links'):
         out['watch_links'] = build_watch_links(out.get('title') or query)
     if out.get('kind') == 'product' and query:
-        if not out.get('buy_links'):
+        if _is_genre_only_query(caption or '') or re.search(r'(аниме|anime|фильм|кино|сериал|синкай|miyazaki)', (caption or '' + ' ' + query).lower()):
+            out['kind'] = 'movie'
+            out['buy_links'] = []
+            out['watch_links'] = build_watch_links(out.get('title') or query)
+        elif not out.get('buy_links'):
             out['buy_links'] = build_market_links(query)
         if not out.get('price'):
             try:
