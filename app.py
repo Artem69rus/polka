@@ -766,6 +766,8 @@ def best_ocr_query(lines, w, h):
             continue
         if any(k in low for k in ('подписаться', 'рекоменд', 'главная', 'shorts', 'ютуб', 'youtube', 'поиск', 'войти')):
             continue
+        if ln['y'] / h > 0.62 or _looks_like_comment_noise(t):
+            continue
         if re.search(r'^\d{1,2}:\d{2}', low) and len(low) < 20:
             continue
         words = [
@@ -970,7 +972,7 @@ async def ai_recognize(image_bytes, caption):
         '{"kind":"movie|series|game|product|unknown","title":"точное название","query":"поисковый запрос",'
         '"description":"1–2 предложения о фильме/сериале/игре или о товаре","confidence":0-100}\n'
         'Правила: kind=movie — фильм, kind=series — сериал, kind=game — видеоигра (для игр только покупка, без «смотреть»), kind=product — товар.\n'
-        'Важно: если подпись пользователя содержит только жанр или категорию (например «аниме», «фильм», «сериал», «комедия», «игра»), используй её только как подсказку типа, а название и query бери строго со скриншота!\n'
+        'Важно: игнорируй комментарии, ники (@...) и подписи зрителей под видео; название бери только с самого кадра/обложки, а подпись-жанр используй только как подсказку типа.\n'
         'Подпись пользователя: ' + (caption or '(пусто)')
     )
     url = f'[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){GEMINI_MODEL}:generateContent'
@@ -1229,7 +1231,7 @@ async def game_search(http, query):
 
 
 async def product_search(http, query, prefer_query_title=True):
-    if not query:
+    if not query or _looks_like_comment_noise(query):
         return None
     results = await asyncio.to_thread(_ddg_images_sync, query)
     for r in results[:6]:
@@ -1311,6 +1313,18 @@ def _is_genre_only_query(query):
     return bool(words) and all(w in GENRE_ONLY_WORDS for w in words)
 
 
+def _looks_like_comment_noise(text):
+    t = (text or '').strip()
+    if not t or '@' in t:
+        return True
+    words = t.split()
+    if len(words) > 6:
+        return True
+    low = t.lower().replace('ё', 'е')
+    return any(k in low for k in (
+        'мелочиться', 'соседи', 'коммент', 'подпис', 'рекоменд', 'отличие', 'лучших',
+    ))
+
 async def recognize_image(data, caption):
     im = load_image(data)
     tokens, lines = await asyncio.to_thread(ocr_image, im)
@@ -1324,7 +1338,9 @@ async def recognize_image(data, caption):
     parsed = parse_caption(caption or '')
     ocr_text = best_ocr_query(lines, im.width, im.height)
     caption_query = '' if _is_genre_only_query(parsed['query']) else parsed['query']
-    fallback_query = ocr_text or caption_query
+    caption_query = '' if _is_genre_only_query(parsed['query']) else parsed['query']
+    safe_ocr = '' if _looks_like_comment_noise(ocr_text) else ocr_text
+    fallback_query = safe_ocr or caption_query
     query = fallback_query
 
 
