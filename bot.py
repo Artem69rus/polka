@@ -1,10 +1,6 @@
 # -*- coding: utf-8 -*-
 """
 Telegram-бот «Полка» (aiogram 3, long polling).
-
-Каждый Telegram-чат привязывается к аккаунту сайта (код из «Подключить Telegram»).
-Сценарий: сначала описание (текстом или подписью), потом карточка —
-либо сразу ссылка на маркетплейс → карточка товара и выбор полки.
 """
 import html
 import io
@@ -32,16 +28,12 @@ dp = Dispatcher()
 KIND_LABEL = {'movie': 'Фильм', 'series': 'Сериал', 'game': 'Игра', 'product': 'Товар'}
 EMPTY_KB = InlineKeyboardMarkup(inline_keyboard=[])
 
-# что ждём от пользователя: {'type': 'photo', 'file_id': ...} или {'type': 'desc', 'text': ...}
 PENDING = {}
 
 
 def _link_hint():
     if core.SITE_URL:
-        return (
-            'Аккаунт не привязан. Откройте %s, войдите и нажмите «Подключить Telegram».'
-            % core.SITE_URL
-        )
+        return f'Аккаунт не привязан. Откройте {core.SITE_URL}, войдите и нажмите «Подключить Telegram».'
     return 'Аккаунт не привязан. Войдите на сайт и нажмите «Подключить Telegram».'
 
 
@@ -50,25 +42,22 @@ def _kind_label(kind):
 
 
 def _caption_text(item):
-    lines = ['<b>%s</b>' % html.escape(str(item.get('title') or 'Без названия'))]
+    title = html.escape(str(item.get('title') or 'Без названия'))
+    lines = [f'<b>{title}</b>']
     if item.get('subtitle'):
         lines.append(html.escape(str(item['subtitle'])))
-    lines.append('%s · совпадение %d%%' % (_kind_label(item.get('kind')), int(item.get('conf') or 0)))
+    lines.append(f"{_kind_label(item.get('kind'))} · совпадение {int(item.get('conf') or 0)}%")
     if item.get('price'):
-        lines.append('Цена: %s' % html.escape(str(item['price'])))
+        lines.append(f"Цена: {html.escape(str(item['price']))}")
     if item.get('source_label'):
-        lines.append('Обложка: %s' % html.escape(str(item['source_label'])))
+        lines.append(f"Обложка: {html.escape(str(item['source_label']))}")
     buy_links = item.get('buy_links') or []
     if item.get('kind') in ('game', 'product') and buy_links:
-        shop_parts = []
-        for lk in buy_links[:3]:
-            if lk.get('url'):
-                shop_parts.append('<a href="%s">%s</a>' % (
-                    html.escape(str(lk['url'])),
-                    html.escape(str(lk.get('label') or 'Магазин')),
-                ))
-        if shop_parts:
-            lines.append('Купить: ' + ' · '.join(shop_parts))
+        first = buy_links[0]
+        if first.get('url'):
+            lbl = html.escape(str(first.get('label') or 'Ссылка'))
+            url = html.escape(str(first['url']))
+            lines.append(f'Купить: <a href="{url}">{lbl}</a>')
     lines.append('Куда положить?')
     return '\n'.join(lines)[:1024]
 
@@ -87,14 +76,14 @@ def _shelf_kb(item_id, shelves):
     for s in shelves[:8]:
         cur.append(InlineKeyboardButton(
             text='📌 ' + str(s['name'])[:28],
-            callback_data='confirm:%d:%d' % (item_id, int(s['id'])),
+            callback_data=f"confirm:{item_id}:{int(s['id'])}",
         ))
         if len(cur) == 2:
             rows.append(cur)
             cur = []
     if cur:
         rows.append(cur)
-    rows.append([InlineKeyboardButton(text='✖️ Удалить', callback_data='delete:%d' % item_id)])
+    rows.append([InlineKeyboardButton(text='✖️ Удалить', callback_data=f'delete:{item_id}')])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -105,9 +94,9 @@ async def cmd_start(message: Message):
     if payload:
         user = await core.db_link_user_by_code(payload, message.chat.id)
         if user:
+            uname = html.escape(user['username'])
             await message.answer(
-                '✅ Telegram привязан к аккаунту «%s». Теперь присылай скриншоты или ссылки на товары.'
-                % html.escape(user['username']),
+                f'✅ Telegram привязан к аккаунту «{uname}». Теперь присылай скриншоты или ссылки на товары.',
                 reply_markup=_site_kb(),
             )
             await core.db_log(user['id'], user['username'], 'bot_linked', '', '')
@@ -169,8 +158,9 @@ async def _process_media(message, file_id, caption, user):
             pass
     except Exception as e:  # noqa: B902
         log.exception('Не удалось обработать скриншот')
+        err = html.escape(str(e)[:200])
         try:
-            await status.edit_text('Не получилось обработать скриншот: %s\nПопробуйте ещё раз.' % html.escape(str(e)[:200]))
+            await status.edit_text(f'Не получилось обработать скриншот: {err}\nПопробуйте ещё раз.')
         except Exception:  # noqa: B902
             await message.answer('Не получилось обработать скриншот. Попробуйте ещё раз.')
 
@@ -199,8 +189,9 @@ async def _process_market_url(message, url, user):
             pass
     except Exception as e:  # noqa: B902
         log.exception('Не удалось обработать ссылку маркетплейса')
+        err = html.escape(str(e)[:200])
         try:
-            await status.edit_text('Не получилось обработать ссылку: %s' % html.escape(str(e)[:200]))
+            await status.edit_text(f'Не получилось обработать ссылку: {err}')
         except Exception:  # noqa: B902
             await message.answer('Не получилось обработать ссылку.')
 
@@ -280,7 +271,7 @@ async def cb_confirm(cq: CallbackQuery):
             return
         label = row['shelf_name']
         cap = (getattr(cq.message, 'caption', None) or '') if cq.message else ''
-        add = '\n\n✓ На полке «%s»' % label
+        add = f'\n\n✓ На полке «{label}»'
         if add.strip() not in cap:
             cap = (cap + add)[:1024]
         kb = InlineKeyboardMarkup(inline_keyboard=[])
@@ -290,9 +281,8 @@ async def cb_confirm(cq: CallbackQuery):
             ])
         if cq.message and hasattr(cq.message, 'edit_caption'):
             await cq.message.edit_caption(caption=cap, reply_markup=kb)
-        await core.db_log(user['id'], user['username'], 'item_added',
-                          '%s → %s' % (row['title'] or '', label), '')
-        await cq.answer('Добавлено на полку «%s»' % label)
+        await core.db_log(user['id'], user['username'], 'item_added', f"{row['title'] or ''} → {label}", '')
+        await cq.answer(f'Добавлено на полку «{label}»')
     except Exception:  # noqa: B902
         log.exception('confirm failed')
         await cq.answer('Ошибка, попробуйте ещё раз', show_alert=True)
