@@ -25,7 +25,7 @@ import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
-from urllib.parse import parse_qsl, quote_plus, unquote_plus, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qsl, quote_plus, unquote_plus, urlencode, urljoin, urlparse, urlunparse
 
 import httpx
 
@@ -34,7 +34,7 @@ try:
 except ImportError:  # pragma: no cover
     asyncpg = None
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -83,7 +83,7 @@ SESSION_DAYS = 30
 def hash_password(password):
     salt = secrets.token_bytes(16)
     dk = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 150000)
-    return 'pbkdf2$150000$\%s$%s' % (salt.hex(), dk.hex())
+    return f'pbkdf2$150000${salt.hex()}${dk.hex()}'
 
 
 def verify_password(password, stored):
@@ -191,9 +191,9 @@ _MIGRATIONS = (
 def _clean_dsn(dsn):
     u = urlparse(dsn)
     q = dict(parse_qsl(u.query))
-    sslmode = q.pop('sslmode', '')
+    q.pop('sslmode', '')
     clean = urlunparse((u.scheme, u.netloc, u.path, u.params, urlencode(q), u.fragment))
-    need_ssl = sslmode in ('require', 'verify-ca', 'verify-full') or 'neon.tech' in clean
+    need_ssl = 'neon.tech' in clean or 'sslmode=require' in dsn
     return clean, ('require' if need_ssl else None)
 
 
@@ -219,7 +219,7 @@ async def db_connect():
                 'insert into users(username, pass_hash, is_admin) values($1, $2, true) returning id',
                 ADMIN_USERNAME, hash_password(first_password),
             )
-            log.info('Создан администратор «%s» (пароль — из SITE_PASSWORD)', ADMIN_USERNAME)
+            log.info('Создан администратор «%s»', ADMIN_USERNAME)
         else:
             admin_id = admin['id']
 
@@ -255,7 +255,6 @@ if asyncpg is not None:
 
 
 async def with_db(fn, *args, **kwargs):
-    """Вызов fn(conn, ...) с повтором: Neon засыпает и будит соединение."""
     last = None
     for attempt in range(3):
         try:
@@ -290,7 +289,6 @@ async def db_create_user(username, pass_hash):
             row['id'],
         )
         return row
-
     return await with_db(op)
 
 
@@ -308,7 +306,6 @@ async def db_link_user_by_code(code, chat_id):
             'update users set tg_chat_id=$1, link_code=null where id=$2', chat_id, user['id']
         )
         return user
-
     return await with_db(op)
 
 
@@ -461,7 +458,7 @@ async def db_set_links(item_id, field, links):
         return
     await with_db(
         lambda con: con.execute(
-            'update items set ' + field + '=$2::jsonb where id=$1',
+            f'update items set {field}=$2::jsonb where id=$1',
             item_id, json.dumps(links or [], ensure_ascii=False),
         )
     )
@@ -538,7 +535,6 @@ async def db_delete_shelf(sid, user_id):
             )
         await con.execute('delete from shelves where id=$1 and user_id=$2', sid, user_id)
         return moved, (target['name'] if target else None)
-
     return await with_db(op)
 
 
@@ -556,7 +552,7 @@ async def db_cleanup():
 # --------------------------------------------------------------------------
 try:
     LANCZOS = Image.Resampling.LANCZOS
-except AttributeError:  # старый Pillow
+except AttributeError:
     LANCZOS = Image.LANCZOS
 
 UI_TOP_RE = re.compile(r'^(\d{1,2}[:.]\d{2}|\d{1,3}\s?%|[A-Za-zА-Яа-яЁё]{2,3}\s?\d{1,2}[:.]\d{2})$', re.I)
@@ -586,7 +582,6 @@ def load_image(data):
 
 
 def ocr_image(im):
-    """Возвращает (tokens, lines) в координатах исходной картинки."""
     w, h = im.size
     scale = 1.0
     src = im
@@ -603,8 +598,7 @@ def ocr_image(im):
         return [], []
     tokens = []
     line_map = {}
-    n = len(d.get('text', []))
-    for i in range(n):
+    for i in range(len(d.get('text', []))):
         txt = (d['text'][i] or '').strip()
         try:
             conf = float(d['conf'][i])
@@ -622,16 +616,12 @@ def ocr_image(im):
         ln['texts'].append(txt)
         ln['x'] = min(ln['x'], x)
         ln['y'] = min(ln['y'], y)
-    lines = [
-        {'text': ' '.join(v['texts']), 'x': v['x'], 'y': v['y']}
-        for v in line_map.values()
-    ]
+    lines = [{'text': ' '.join(v['texts']), 'x': v['x'], 'y': v['y']} for v in line_map.values()]
     lines.sort(key=lambda v: (v['y'], v['x']))
     return tokens, lines
 
 
 def trim_borders(im):
-    """Срезает однотонные поля (чёрные полосы плеера, белые рамки)."""
     g = im.convert('L')
     w, h = g.size
     sw, sh = min(w, 200), min(h, 200)
@@ -665,7 +655,6 @@ def trim_borders(im):
 
 
 def clean_screenshot(im, tokens):
-    """Эвристически убирает статус-бар, нижние панели и кнопки YouTube/маркетов."""
     w, h = im.size
     left, top, right, bottom = 0, 0, w, h
     top_cut = None
@@ -705,7 +694,6 @@ def to_jpeg_bytes(im, max_side=1600, quality=84):
 
 
 def make_fallback(clean, size=(600, 900)):
-    """Красивая обложка 2:3 из скриншота: размытый фон + сам кадр по центру."""
     W, H = size
     bg = ImageOps.fit(clean, (W, H), method=LANCZOS, centering=(0.5, 0.35))
     bg = bg.filter(ImageFilter.GaussianBlur(16))
@@ -725,7 +713,7 @@ def make_text_fallback(title, subtitle='товар', size=(600, 900)):
     im = Image.new('RGB', (W, H), (28, 22, 16))
     d = ImageDraw.Draw(im)
     d.rectangle([28, 28, W - 28, H - 28], outline=(120, 90, 52), width=2)
-    txt = (title or 'Товар').strip()[:60]
+    txt = (title or 'Товар').strip()[:56]
     d.text((64, H // 2 - 40), txt, fill=(245, 225, 190))
     d.text((64, H // 2 + 12), subtitle, fill=(180, 145, 95))
     buf = io.BytesIO()
@@ -742,12 +730,11 @@ STOPWORDS = {
     'купить', 'куплю', 'пожалуйста', 'мне', 'хочу', 'посмотреть', 'смотреть', 'сохрани',
     'сохранить', 'запомни', 'найди', 'покажи', 'его', 'её', 'ее', 'она', 'он', 'вот',
     'кажется', 'похоже', 'из', 'с', 'под', 'раздел', 'закинь', 'скинь', 'плиз', 'будь',
-    'добр', 'можно', 'давай', 'положи', 'положить', 'этот', 'эту', 'это', 'мой', 'мою',
+    'добр', 'можно', 'давай', 'положи', 'положить', 'мой', 'мою',
 }
 
 
 def parse_caption(caption):
-    """Возвращает {'shelf','kind','query'} из подписи к скриншоту."""
     raw = (caption or '').strip()
     low = raw.lower().replace('ё', 'е')
     shelf = None
@@ -763,19 +750,12 @@ def parse_caption(caption):
         else:
             kind = kind or 'auto'
     words = re.findall(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-\.']*", raw)
-    kept = []
-    for wd in words:
-        lw = wd.lower().replace('ё', 'е')
-        if lw in STOPWORDS:
-            continue
-        kept.append(wd)
-    query = ' '.join(kept).strip(' .,!-—')
-    query = re.sub(r'\s+', ' ', query)[:120]
+    kept = [wd for wd in words if wd.lower().replace('ё', 'е') not in STOPWORDS]
+    query = re.sub(r'\s+', ' ', ' '.join(kept).strip(' .,!-—'))[:120]
     return {'shelf': shelf, 'kind': kind, 'query': query}
 
 
 def best_ocr_query(lines, w, h):
-    """Самый «информативный» текст со скриншота — если подписи нет."""
     cands = []
     for ln in lines:
         t = ln['text'].strip()
@@ -817,8 +797,9 @@ def best_ocr_query(lines, w, h):
 # Ссылки маркетплейсов и распознавание товара по URL
 # --------------------------------------------------------------------------
 URL_RE = re.compile(r'https?://[^\s<>"]+', re.I)
-MARKET_DOMAINS = (
-    'ozon.ru', 'wildberries.ru', 'wb.ru', 'market.yandex.ru', 'yandex.ru/products',
+BAD_TITLE_RE = re.compile(
+    r'(доступ ограничен|captcha|robot|антибот|ozon\.ru|wildberries|яндекс\s*маркет|страница не найдена|404)',
+    re.I,
 )
 
 
@@ -842,30 +823,31 @@ def is_marketplace_url(url):
     return False
 
 
-def _query_from_url(url):
-    try:
-        p = urlparse(url)
-        q = dict(parse_qsl(p.query))
-        for k in ('text', 'search', 'query', 'q'):
-            if q.get(k):
-                return unquote_plus(q[k]).strip()[:120]
-        parts = [unquote_plus(x) for x in p.path.split('/') if x and not x.isdigit()]
-        if 'product' in parts:
-            idx = parts.index('product')
-            parts = parts[idx + 1:]
-        slug = ' '.join(parts[-2:]) if parts else ''
-        slug = re.sub(r'[-_]+', ' ', slug).strip()
-        slug = re.sub(r'\b\d{5,}\b', '', slug).strip()
-        return re.sub(r'\s+', ' ', slug)[:120]
-    except Exception:  # noqa: B902
+def _clean_market_title(raw, source_label):
+    t = re.sub(r'\s+', ' ', html.unescape(raw or '')).strip()
+    t = re.sub(
+        r'\s*[-|–—/]\s*(купить на ozon|ozon|wildberries|wb|яндекс\s*маркет|интернет-магазин).*$',
+        '',
+        t,
+        flags=re.I,
+    ).strip()
+    if not t or len(t) < 3 or BAD_TITLE_RE.search(t):
         return ''
+    return t[:140]
+
+
+def _extract_meta(html_text, names):
+    for name in names:
+        pattern = rf'<meta[^>]+(?:property|name)=["\']{re.escape(name)}["\'][^>]+content=["\']([^"\']+)["\']'
+        m = re.search(pattern, html_text, re.I)
+        if m:
+            return html.unescape(m.group(1)).strip()
+    return ''
 
 
 async def recognize_marketplace_url(url):
-    """Создаёт карточку товара по ссылке на маркетплейс + ссылки на все маркетплейсы."""
-    title = ''
-    price = None
-    source_label = 'маркетплейс'
+    """Создаёт карточку товара по ссылке на маркетплейс. В buy_links — только исходная ссылка."""
+    source_label = 'Маркетплейс'
     try:
         host = (urlparse(url).netloc or '').lower().replace('www.', '')
         if 'ozon' in host:
@@ -877,24 +859,30 @@ async def recognize_marketplace_url(url):
     except Exception:  # noqa: B902
         pass
 
+    title = ''
+    image_url = ''
+    price = None
+
     timeout = httpx.Timeout(12.0, connect=6.0)
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
         try:
             r = await http.get(
                 url,
                 headers={
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+                    'Accept': 'text/html,application/xhtml+xml,*/*',
                     'Accept-Language': 'ru-RU,ru;q=0.9',
                 },
             )
             if r.status_code == 200 and r.text:
-                m_title = re.search(r'<title[^>]*>(.*?)</title>', r.text, re.I | re.S)
-                if m_title:
-                    raw_t = re.sub(r'\s+', ' ', html.unescape(m_title.group(1))).strip()
-                    raw_t = re.sub(r'\s*[-|–—]\s*(купить на ozon|ozon|wildberries|wb|яндекс маркет).*$', '', raw_t, flags=re.I).strip()
-                    if raw_t and len(raw_t) > 2:
-                        title = raw_t[:140]
-                m_price = PRICE_RE.search(html.unescape(r.text[:200000]))
+                body = r.text[:250000]
+                meta_title = _extract_meta(body, ('og:title', 'twitter:title'))
+                m_title = re.search(r'<title[^>]*>(.*?)</title>', body, re.I | re.S)
+                title = _clean_market_title(meta_title or (m_title.group(1) if m_title else ''), source_label)
+                img_cand = _extract_meta(body, ('og:image', 'twitter:image'))
+                if img_cand:
+                    image_url = urljoin(str(r.url), img_cand)
+                m_price = PRICE_RE.search(html.unescape(body))
                 if m_price:
                     n = int(re.sub(r'\D', '', m_price.group(1)))
                     if 50 <= n <= 500000:
@@ -903,22 +891,26 @@ async def recognize_marketplace_url(url):
             log.info('market url fetch failed: %s', e)
 
         if not title:
-            title = _query_from_url(url) or f'Товар ({source_label})'
+            title = f'Товар · {source_label}'
 
-        buy_links = build_market_links(title)
-        # Поставим исходную ссылку первой в списке, если она валидна
-        buy_links = [{'label': source_label, 'url': url}] + [
-            x for x in buy_links if x.get('label') != source_label
-        ]
-
-        prod = await product_search(http, title, prefer_query_title=True)
-        if not price:
+        cover = None
+        if image_url and image_url.startswith('http'):
             try:
-                price = await estimate_price(title)
-            except Exception:  # noqa: B902
-                price = None
+                ir = await http.get(
+                    image_url,
+                    headers={'User-Agent': 'Mozilla/5.0', 'Referer': url, 'Accept': 'image/*'},
+                    timeout=10,
+                )
+                if ir.status_code == 200 and 2500 <= len(ir.content) <= 8 * 1024 * 1024:
+                    im = load_image(ir.content)
+                    if min(im.size) >= 180:
+                        im.thumbnail((900, 900), LANCZOS)
+                        buf = io.BytesIO()
+                        im.save(buf, 'JPEG', quality=85, optimize=True)
+                        cover = buf.getvalue()
+            except Exception as e:  # noqa: B902
+                log.info('market og:image download failed: %s', e)
 
-        cover = prod.get('cover') if prod else None
         fallback = cover or make_text_fallback(title, subtitle=source_label)
         out = dict(DEFAULT_RESULT)
         out.update({
@@ -933,10 +925,10 @@ async def recognize_marketplace_url(url):
             'source_label': source_label,
             'source_url': url,
             'facts': [['Источник', source_label]],
-            'conf': 88 if prod else 70,
+            'conf': 85 if cover else 65,
             'rating': None,
             'price': price,
-            'buy_links': buy_links,
+            'buy_links': [{'label': source_label, 'url': url}],
             'watch_links': [],
             'query': title,
         })
@@ -959,7 +951,6 @@ def _strip_json(text):
 
 
 async def ai_recognize(image_bytes, caption):
-    """Просит Gemini определить, что на скриншоте. None — если ключа нет или ошибка."""
     if not GEMINI_API_KEY:
         return None
     try:
@@ -979,12 +970,9 @@ async def ai_recognize(image_bytes, caption):
         '{"kind":"movie|series|game|product|unknown","title":"точное название","query":"поисковый запрос",'
         '"description":"1–2 предложения о фильме/сериале/игре или о товаре","confidence":0-100}\n'
         'Правила: kind=movie — фильм, kind=series — сериал, kind=game — видеоигра (для игр только покупка, без «смотреть»), kind=product — товар.\n'
-        'title для фильма/сериала/игры — название (на русском, если известно), query — название для поиска.\n'
-        'title для товара — бренд и модель (например, «Кошелёк кожаный мужской»), query — короткий запрос для поиска товара.\n'
-        'Если не уверен — поставь kind=unknown и confidence ниже 40.\n'
         'Подпись пользователя: ' + (caption or '(пусто)')
     )
-    url = '[https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent](https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent)' % GEMINI_MODEL
+    url = f'[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){GEMINI_MODEL}:generateContent'
     payload = {
         'contents': [{'role': 'user', 'parts': [
             {'text': prompt},
@@ -1030,7 +1018,6 @@ async def _tmdb_get(http, path, params):
     try:
         r = await http.get(TMDB_BASE + path, params=p)
         if r.status_code != 200:
-            log.info('tmdb %s -> %s', path, r.status_code)
             return None
         return r.json()
     except Exception as e:  # noqa: B902
@@ -1053,8 +1040,7 @@ def build_watch_links(title):
 
 
 async def _tmdb_details(http, mtype, tid, query):
-    """mtype: 'movie' | 'tv'."""
-    d = await _tmdb_get(http, '/%s/%s' % (mtype, tid), {'language': 'ru-RU', 'append_to_response': 'credits'})
+    d = await _tmdb_get(http, f'/{mtype}/{tid}', {'language': 'ru-RU', 'append_to_response': 'credits'})
     if not d:
         return None
     title = d.get('title') or d.get('name') or query
@@ -1073,33 +1059,24 @@ async def _tmdb_details(http, mtype, tid, query):
     if mtype == 'movie':
         runtime = d.get('runtime') or 0
         if runtime:
-            sub.append('%d ч %02d мин' % (runtime // 60, runtime % 60))
-        director = ''
-        for c in ((d.get('credits') or {}).get('crew') or []):
-            if c.get('job') == 'Director':
-                director = c.get('name') or ''
-                break
+            sub.append(f'{runtime // 60} ч {runtime % 60:02d} мин')
+        director = next((c.get('name') or '' for c in ((d.get('credits') or {}).get('crew') or []) if c.get('job') == 'Director'), '')
         if director:
             facts.append(['Режиссёр', director])
-        kind = 'movie'
-        page = 'movie'
+        kind, page = 'movie', 'movie'
     else:
         seasons = d.get('number_of_seasons') or 0
         if seasons:
-            sub.append('сезонов: %d' % seasons)
+            sub.append(f'сезонов: {seasons}')
             facts.append(['Сезоны', str(seasons)])
-        kind = 'series'
-        page = 'tv'
+        kind, page = 'series', 'tv'
     if genres:
         sub.append(genres[0].lower())
         facts.append(['Жанры', ', '.join(genres)])
     if vote:
-        facts.append(['Рейтинг', '★ %.1f' % vote])
-    ratio = 0.45
-    if query:
-        ratio = SequenceMatcher(None, query.lower(), title.lower()).ratio()
+        facts.append(['Рейтинг', f'★ {vote:.1f}'])
+    ratio = SequenceMatcher(None, query.lower(), title.lower()).ratio() if query else 0.45
     conf = int(max(55, min(96, 58 + 34 * ratio + (8 if poster_path else 0))))
-    watch_links = build_watch_links(title)
     return {
         'kind': kind,
         'title': title,
@@ -1108,13 +1085,13 @@ async def _tmdb_details(http, mtype, tid, query):
         'poster_url': poster_url,
         'cover': None,
         'source_label': 'TMDB',
-        'source_url': '[https://www.themoviedb.org/%s/%s](https://www.themoviedb.org/%s/%s)' % (page, tid),
+        'source_url': f'[https://www.themoviedb.org/](https://www.themoviedb.org/){page}/{tid}',
         'facts': facts,
         'conf': conf,
-        'rating': ('%.1f' % vote) if vote else None,
+        'rating': f'{vote:.1f}' if vote else None,
         'price': None,
         'buy_links': [],
-        'watch_links': watch_links,
+        'watch_links': build_watch_links(title),
     }
 
 
@@ -1123,19 +1100,13 @@ async def tmdb_search(http, query, kind_pref=None):
         return None
     if kind_pref in ('movie', 'series'):
         tp = 'movie' if kind_pref == 'movie' else 'tv'
-        data = await _tmdb_get(
-            http, '/search/' + tp,
-            {'query': query, 'language': 'ru-RU', 'include_adult': 'false', 'page': 1},
-        )
+        data = await _tmdb_get(http, f'/search/{tp}', {'query': query, 'language': 'ru-RU', 'include_adult': 'false', 'page': 1})
         res = (data or {}).get('results') or []
         if res:
             out = await _tmdb_details(http, tp, res[0]['id'], query)
             if out:
                 return out
-    data = await _tmdb_get(
-        http, '/search/multi',
-        {'query': query, 'language': 'ru-RU', 'include_adult': 'false', 'page': 1},
-    )
+    data = await _tmdb_get(http, '/search/multi', {'query': query, 'language': 'ru-RU', 'include_adult': 'false', 'page': 1})
     res = [x for x in ((data or {}).get('results') or []) if x.get('media_type') in ('movie', 'tv')]
     if not res:
         return None
@@ -1200,13 +1171,12 @@ def _ddg_text_sync(query):
 
 
 async def estimate_price(query):
-    """Приблизительная цена: медиана чисел с «₽» из сниппетов веб-поиска."""
     if not query:
         return None
-    results = await asyncio.to_thread(_ddg_text_sync, '%s цена' % query)
+    results = await asyncio.to_thread(_ddg_text_sync, f'{query} цена')
     vals = []
     for r in results[:5]:
-        txt = '%s %s' % (r.get('title') or '', r.get('body') or '')
+        txt = f"{r.get('title') or ''} {r.get('body') or ''}"
         for m in PRICE_RE.finditer(txt):
             n = int(re.sub(r'\D', '', m.group(1)))
             if 100 <= n <= 300000:
@@ -1228,19 +1198,11 @@ async def game_search(http, query):
             continue
         try:
             rr = await http.get(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'image/*'}, timeout=10)
-            if rr.status_code != 200:
+            if rr.status_code != 200 or len(rr.content) < 4000 or len(rr.content) > 8 * 1024 * 1024:
                 continue
-            ct = (rr.headers.get('content-type') or '').lower()
-            clean_url = str(url).split('?')[0].lower()
-            if 'image' not in ct and not clean_url.endswith(('.jpg', '.jpeg', '.png', '.webp')):
-                continue
-            if len(rr.content) < 4000 or len(rr.content) > 8 * 1024 * 1024:
-                continue
-            im = Image.open(io.BytesIO(rr.content))
-            im.load()
+            im = load_image(rr.content)
             if min(im.size) < 300:
                 continue
-            im = im.convert('RGB')
             im.thumbnail((900, 900), LANCZOS)
             buf = io.BytesIO()
             im.save(buf, 'JPEG', quality=85, optimize=True)
@@ -1274,37 +1236,17 @@ async def product_search(http, query, prefer_query_title=True):
         if not url or not str(url).startswith('http'):
             continue
         try:
-            rr = await http.get(
-                url, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'image/*'},
-                timeout=10,
-            )
-            if rr.status_code != 200:
+            rr = await http.get(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'image/*'}, timeout=10)
+            if rr.status_code != 200 or len(rr.content) < 2500 or len(rr.content) > 8 * 1024 * 1024:
                 continue
-            ct = (rr.headers.get('content-type') or '').lower()
-            clean_url = str(url).split('?')[0].lower()
-            if 'image' not in ct and not clean_url.endswith(('.jpg', '.jpeg', '.png', '.webp')):
-                continue
-            if len(rr.content) < 2500 or len(rr.content) > 8 * 1024 * 1024:
-                continue
-            im = Image.open(io.BytesIO(rr.content))
-            im.load()
+            im = load_image(rr.content)
             if min(im.size) < 220:
                 continue
-            if im.mode != 'RGB':
-                im = im.convert('RGB')
             im.thumbnail((900, 900), LANCZOS)
             buf = io.BytesIO()
             im.save(buf, 'JPEG', quality=85, optimize=True)
-            title = query if prefer_query_title else ((r.get('title') or query) or '')
+            title = query if prefer_query_title else (r.get('title') or query)
             title = re.sub(r'\s+', ' ', title).strip()[:90]
-            netloc = ''
-            try:
-                netloc = urlparse(r.get('url') or '').netloc.lower().replace('www.', '')
-            except Exception:  # noqa: B902
-                pass
-            facts = [['Найдено', 'по запросу «%s»' % query]]
-            if netloc:
-                facts.append(['Источник', netloc])
             return {
                 'kind': 'product',
                 'title': title,
@@ -1314,15 +1256,14 @@ async def product_search(http, query, prefer_query_title=True):
                 'cover': buf.getvalue(),
                 'source_label': 'веб-поиск',
                 'source_url': r.get('url') or url,
-                'facts': facts,
+                'facts': [['Найдено', f'по запросу «{query}»']],
                 'conf': 82 if r.get('title') else 74,
                 'rating': None,
                 'price': None,
                 'buy_links': build_market_links(query),
                 'watch_links': [],
             }
-        except Exception as e:  # noqa: B902
-            log.info('product candidate failed: %s', e)
+        except Exception:  # noqa: B902
             continue
     return None
 
@@ -1373,10 +1314,6 @@ async def recognize_image(data, caption):
     query = fallback_query
 
     ai = await ai_recognize(data, caption)
-    if ai:
-        log.info('ai: kind=%s title=%r query=%r conf=%s',
-                 ai.get('kind'), ai.get('title'), ai.get('query'), ai.get('confidence'))
-
     result = None
     timeout = httpx.Timeout(15.0, connect=8.0)
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
@@ -1389,9 +1326,7 @@ async def recognize_image(data, caption):
                 query = q
                 result = await tmdb_search(http, q, ai_kind)
             if not result:
-                result = _minimal_result(
-                    ai_kind, ai.get('title') or q, ai.get('description'), ai.get('confidence')
-                )
+                result = _minimal_result(ai_kind, ai.get('title') or q, ai.get('description'), ai.get('confidence'))
         elif ai_kind == 'game':
             q = ai_query or fallback_query
             if q:
@@ -1399,9 +1334,7 @@ async def recognize_image(data, caption):
                 result = await game_search(http, q)
             if not result:
                 title_game = (ai.get('title') or q or 'Игра')[:120]
-                result = _minimal_result(
-                    'game', title_game, ai.get('description'), ai.get('confidence')
-                )
+                result = _minimal_result('game', title_game, ai.get('description'), ai.get('confidence'))
                 result['buy_links'] = build_game_buy_links(title_game)
                 result['watch_links'] = []
         elif ai_kind == 'product':
@@ -1410,9 +1343,7 @@ async def recognize_image(data, caption):
                 query = q
                 result = await product_search(http, q, prefer_query_title=True)
             if not result:
-                result = _minimal_result(
-                    'product', ai.get('title') or q, ai.get('description'), ai.get('confidence')
-                )
+                result = _minimal_result('product', ai.get('title') or q, ai.get('description'), ai.get('confidence'))
             elif ai.get('title'):
                 result['title'] = str(ai['title'])[:90]
         else:
@@ -1423,18 +1354,12 @@ async def recognize_image(data, caption):
                 result = await tmdb_search(http, query, kind_pref)
             elif kind_pref == 'auto':
                 result = await tmdb_search(http, query, None)
-            else:
-                if query:
-                    result = await tmdb_search(http, query, None)
-                    if not result:
-                        result = await product_search(http, query, prefer_query_title=bool(parsed['query']))
+            elif query:
+                result = await tmdb_search(http, query, None)
+                if not result:
+                    result = await product_search(http, query, prefer_query_title=bool(parsed['query']))
             if not result:
-                if kind_pref in ('movie', 'series', 'game', 'product'):
-                    kind = kind_pref
-                elif parsed['shelf'] == 'buy':
-                    kind = 'product'
-                else:
-                    kind = 'movie'
+                kind = kind_pref if kind_pref in ('movie', 'series', 'game', 'product') else ('product' if parsed['shelf'] == 'buy' else 'movie')
                 ai_title = (ai.get('title') if ai else '') or ''
                 ai_desc = (ai.get('description') if ai else '') or ''
                 result = _minimal_result(kind, ai_title or query, ai_desc, (ai.get('confidence') if ai else 0) or 40)
@@ -1467,7 +1392,6 @@ async def recognize_image(data, caption):
 
 
 async def get_poster_bytes(result):
-    """Байты картинки для отправки в Telegram: cover → постер TMDB → fallback."""
     if result.get('cover'):
         return result['cover']
     url = result.get('poster_url')
@@ -1476,9 +1400,7 @@ async def get_poster_bytes(result):
             async with httpx.AsyncClient(follow_redirects=True, timeout=15) as http:
                 r = await http.get(url, headers={'User-Agent': 'Mozilla/5.0'})
                 if r.status_code == 200 and len(r.content) > 3000:
-                    im = Image.open(io.BytesIO(r.content))
-                    im.load()
-                    im = im.convert('RGB')
+                    im = load_image(r.content)
                     im.thumbnail((900, 900), LANCZOS)
                     buf = io.BytesIO()
                     im.save(buf, 'JPEG', quality=85)
@@ -1594,7 +1516,7 @@ async def admin_user(user: dict = Depends(current_user)):
 def _set_session_cookie(response, token):
     response.set_cookie(
         key=SESSION_COOKIE, value=token, max_age=SESSION_DAYS * 86400,
-        httponly=True, samesite='lax', secure=COOKIE_SECURE,
+        httponly=True, samesite='lax', secure=COOKIE_SECURE, path='/',
     )
 
 
@@ -1674,13 +1596,14 @@ async def api_logout(request: Request, response: Response, user: dict = Depends(
     token = request.cookies.get(SESSION_COOKIE)
     if token:
         await db_session_delete(_token_hash(token))
-    response.delete_cookie(SESSION_COOKIE)
+    response.delete_cookie(SESSION_COOKIE, path='/')
     await db_log(user['id'], user['username'], 'logout', '', client_ip(request))
     return {'ok': True}
 
 
 @app.get('/api/me')
-async def api_me(user: dict = Depends(current_user)):
+async def api_me(response: Response, user: dict = Depends(current_user)):
+    response.headers['Cache-Control'] = 'no-store'
     return {'user': user, 'bot_username': BOT_USERNAME or ''}
 
 
@@ -1690,7 +1613,7 @@ async def api_tg_link(user: dict = Depends(current_user)):
         raise HTTPException(status_code=503, detail='Бот ещё не запустился, попробуйте чуть позже')
     code = secrets.token_urlsafe(9)
     await db_set_link_code(user['id'], code)
-    return {'url': '[https://t.me/%s?start=%s](https://t.me/%s?start=%s)' % (BOT_USERNAME, code)}
+    return {'url': f'[https://t.me/](https://t.me/){BOT_USERNAME}?start={code}'}
 
 
 # ------------------------------ items API -----------------------------------
@@ -1700,7 +1623,7 @@ async def api_items(user: dict = Depends(current_user)):
     items = []
     for r in rows:
         has_cover = bool(r['has_cover'])
-        poster = r['poster_url'] or ('/api/cover/%d' % r['id'] if has_cover else '/api/fallback/%d' % r['id'])
+        poster = r['poster_url'] or (f'/api/cover/{r["id"]}' if has_cover else f'/api/fallback/{r["id"]}')
         watch_links = _row_json(r, 'watch_links')
         if not watch_links and r['kind'] in ('movie', 'series'):
             watch_links = build_watch_links(r['title'])
@@ -1713,7 +1636,7 @@ async def api_items(user: dict = Depends(current_user)):
             'subtitle': r['subtitle'] or '',
             'overview': r['overview'] or '',
             'poster': poster,
-            'fallback': '/api/fallback/%d' % r['id'],
+            'fallback': f'/api/fallback/{r["id"]}',
             'source_label': r['source_label'] or '',
             'source_url': r['source_url'],
             'facts': _row_json(r, 'facts'),
@@ -1733,8 +1656,7 @@ async def api_cover(item_id: int, user: dict = Depends(current_user)):
     row = await db_get(item_id)
     if not row or row['user_id'] != user['id'] or not row['cover']:
         raise HTTPException(status_code=404, detail='Нет обложки')
-    return Response(content=bytes(row['cover']), media_type='image/jpeg',
-                    headers={'Cache-Control': 'private, max-age=3600'})
+    return Response(content=bytes(row['cover']), media_type='image/jpeg', headers={'Cache-Control': 'private, max-age=3600'})
 
 
 @app.get('/api/fallback/{item_id}')
@@ -1742,8 +1664,7 @@ async def api_fallback(item_id: int, user: dict = Depends(current_user)):
     row = await db_get(item_id)
     if not row or row['user_id'] != user['id'] or not row['fallback']:
         raise HTTPException(status_code=404, detail='Нет картинки')
-    return Response(content=bytes(row['fallback']), media_type='image/jpeg',
-                    headers={'Cache-Control': 'private, max-age=3600'})
+    return Response(content=bytes(row['fallback']), media_type='image/jpeg', headers={'Cache-Control': 'private, max-age=3600'})
 
 
 @app.get('/api/shot/{item_id}')
@@ -1751,8 +1672,7 @@ async def api_shot(item_id: int, user: dict = Depends(current_user)):
     row = await db_get(item_id)
     if not row or row['user_id'] != user['id'] or not row['shot']:
         raise HTTPException(status_code=404, detail='Нет скриншота')
-    return Response(content=bytes(row['shot']), media_type='image/jpeg',
-                    headers={'Cache-Control': 'private, max-age=3600'})
+    return Response(content=bytes(row['shot']), media_type='image/jpeg', headers={'Cache-Control': 'private, max-age=3600'})
 
 
 @app.patch('/api/items/{item_id}')
@@ -1781,24 +1701,16 @@ async def api_patch(item_id: int, body: ItemPatch, request: Request, user: dict 
         elif updated['kind'] == 'game':
             await db_set_links(item_id, 'watch_links', [])
             await db_set_links(item_id, 'buy_links', build_game_buy_links(updated['title']))
-        elif updated['kind'] == 'product':
+        elif updated['kind'] == 'product' and not _row_json(row, 'buy_links'):
             await db_set_links(item_id, 'buy_links', build_market_links(updated['title']))
 
-    changed = []
-    if shelf_id is not None:
-        changed.append('полка')
-    if title is not None:
-        changed.append('название')
-    if subtitle is not None:
-        changed.append('подзаголовок')
-    if overview is not None:
-        changed.append('описание')
-    if price is not None:
-        changed.append('цена')
-    if kind is not None:
-        changed.append('тип')
-    await db_log(user['id'], user['username'], 'item_edited',
-                 '%s: %s' % (row['title'] or '', ', '.join(changed) or 'без изменений'), client_ip(request))
+    changed = [
+        name for name, val in (
+            ('полка', shelf_id), ('название', title), ('подзаголовок', subtitle),
+            ('описание', overview), ('цена', price), ('тип', kind),
+        ) if val is not None
+    ]
+    await db_log(user['id'], user['username'], 'item_edited', f"{row['title'] or ''}: {', '.join(changed) or 'без изменений'}", client_ip(request))
     return {'ok': True}
 
 
@@ -1842,7 +1754,7 @@ async def api_shelf_rename(sid: int, body: ShelfName, request: Request, user: di
     if dup and int(dup['id']) != sid:
         raise HTTPException(status_code=409, detail='Полка с таким названием уже есть')
     row = await db_rename_shelf(sid, user['id'], name)
-    await db_log(user['id'], user['username'], 'shelf_renamed', '%s → %s' % (old['name'], name), client_ip(request))
+    await db_log(user['id'], user['username'], 'shelf_renamed', f"{old['name']} → {name}", client_ip(request))
     return {'shelf': {'id': row['id'], 'name': row['name']}}
 
 
@@ -1852,8 +1764,7 @@ async def api_shelf_delete(sid: int, request: Request, user: dict = Depends(curr
     if not old:
         raise HTTPException(status_code=404, detail='Полка не найдена')
     moved, moved_to = await db_delete_shelf(sid, user['id'])
-    await db_log(user['id'], user['username'], 'shelf_deleted',
-                 '%s (карточек: %s)' % (old['name'], int(moved or 0)), client_ip(request))
+    await db_log(user['id'], user['username'], 'shelf_deleted', f"{old['name']} (карточек: {int(moved or 0)})", client_ip(request))
     return {'ok': True, 'moved': int(moved or 0), 'moved_to': moved_to or ''}
 
 
