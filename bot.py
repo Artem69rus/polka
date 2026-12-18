@@ -52,7 +52,7 @@ def _caption_text(item):
     if item.get('source_label'):
         lines.append(f"Обложка: {html.escape(str(item['source_label']))}")
     buy_links = item.get('buy_links') or []
-    if item.get('kind') in ('game', 'product') and buy_links:
+        if item.get('kind') == 'game' and buy_links:
         first = buy_links[0]
         if first.get('url'):
             lbl = html.escape(str(first.get('label') or 'Ссылка'))
