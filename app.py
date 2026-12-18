@@ -1,15 +1,6 @@
 # -*- coding: utf-8 -*-
 """
 Полка — скриншот → карточка → полка.
-
-Backend:
-  * пользователи, сессии, журнал действий, личные полки и карточки;
-  * распознавание: vision-модель Gemini (если задан GEMINI_API_KEY) + OCR Tesseract;
-  * TMDB — постеры/метаданные фильмов, ddgs — картинки и цена товаров;
-  * ссылки «смотреть» (Кинопоиск, VK Видео, Okko, Wink, Иви) и «купить» (Ozon, WB, Я.Маркет);
-  * REST API и раздача сайта из ./static.
-
-Telegram-бот живёт в bot.py и запускается отсюда же (long polling).
 """
 import asyncio
 import base64
@@ -25,7 +16,7 @@ import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
-from urllib.parse import parse_qsl, quote_plus, unquote_plus, urlencode, urljoin, urlparse, urlunparse
+from urllib.parse import parse_qsl, quote_plus, urlencode, urljoin, urlparse, urlunparse
 
 import httpx
 
@@ -39,7 +30,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 import pytesseract
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
@@ -48,9 +39,6 @@ logging.getLogger('httpx').setLevel(logging.WARNING)
 logging.getLogger('httpcore').setLevel(logging.WARNING)
 
 
-# --------------------------------------------------------------------------
-# Конфигурация
-# --------------------------------------------------------------------------
 def env(name, default=''):
     return (os.environ.get(name) or default).strip()
 
@@ -77,9 +65,6 @@ SESSION_COOKIE = 'polka_session'
 SESSION_DAYS = 30
 
 
-# --------------------------------------------------------------------------
-# Пароли
-# --------------------------------------------------------------------------
 def hash_password(password):
     salt = secrets.token_bytes(16)
     dk = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 150000)
@@ -107,9 +92,6 @@ def client_ip(request):
     return ip[:64]
 
 
-# --------------------------------------------------------------------------
-# База данных
-# --------------------------------------------------------------------------
 DB = {'pool': None}
 
 SCHEMA_SQL = """
@@ -267,7 +249,6 @@ async def with_db(fn, *args, **kwargs):
     raise last
 
 
-# -------------------------- пользователи и сессии --------------------------
 async def db_user_by_username(username):
     return await with_db(lambda con: con.fetchrow('select * from users where username=$1', username))
 
@@ -373,7 +354,6 @@ async def db_admin_logs(limit):
     )
 
 
-# ------------------------------ карточки -----------------------------------
 async def db_create_item(d):
     row = await with_db(
         lambda con: con.fetchrow(
@@ -464,7 +444,6 @@ async def db_set_links(item_id, field, links):
     )
 
 
-# ------------------------------- полки --------------------------------------
 async def db_list_shelves(user_id):
     return await with_db(
         lambda con: con.fetch(
@@ -547,9 +526,6 @@ async def db_cleanup():
         log.warning('cleanup failed: %s', e)
 
 
-# --------------------------------------------------------------------------
-# Картинки: загрузка, OCR, обрезка, fallback
-# --------------------------------------------------------------------------
 try:
     LANCZOS = Image.Resampling.LANCZOS
 except AttributeError:
@@ -707,8 +683,8 @@ def make_fallback(clean, size=(600, 900)):
     bg.paste(fg, (x, y))
     return bg
 
+
 def _load_font(size):
-    from PIL import ImageFont
     for path in (
         '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
         '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
@@ -722,24 +698,39 @@ def _load_font(size):
                 pass
     return ImageFont.load_default()
 
+
 def make_text_fallback(title, subtitle='товар', size=(600, 900)):
     W, H = size
     im = Image.new('RGB', (W, H), (28, 22, 16))
     d = ImageDraw.Draw(im)
     d.rectangle([28, 28, W - 28, H - 28], outline=(120, 90, 52), width=2)
-    txt = (title or 'Товар').strip()[:56]
     font_title = _load_font(30)
     font_sub = _load_font(22)
-    d.text((64, H // 2 - 48), txt, fill=(245, 225, 190), font=font_title)
-    d.text((64, H // 2 + 12), subtitle, fill=(180, 145, 95), font=font_sub)
+    txt = (title or 'Товар').strip()
+    words = txt.split()
+    lines = []
+    cur = ''
+    for wd in words:
+        cand = (cur + ' ' + wd).strip()
+        if len(cand) <= 24:
+            cur = cand
+        else:
+            if cur:
+                lines.append(cur)
+            cur = wd[:24]
+    if cur:
+        lines.append(cur)
+    lines = lines[:4]
+    y = H // 2 - 60
+    for ln in lines:
+        d.text((64, y), ln, fill=(245, 225, 190), font=font_title)
+        y += 40
+    d.text((64, y + 16), (subtitle or '')[:48], fill=(180, 145, 95), font=font_sub)
     buf = io.BytesIO()
     im.save(buf, 'JPEG', quality=84, optimize=True)
     return buf.getvalue()
 
 
-# --------------------------------------------------------------------------
-# Разбор подписи и OCR-текста
-# --------------------------------------------------------------------------
 STOPWORDS = {
     'это', 'этот', 'эта', 'эти', 'добавь', 'добавить', 'на', 'полку', 'полка', 'в', 'во',
     'фильмы', 'фильм', 'кино', 'сериал', 'сериалы', 'товары', 'товар', 'покупки', 'покупку',
@@ -749,6 +740,41 @@ STOPWORDS = {
     'добр', 'можно', 'давай', 'положи', 'положить', 'мой', 'мою',
 }
 
+GENRE_ONLY_WORDS = {
+    'аниме', 'anime', 'дорама', 'dorama', 'мультфильм', 'мультик', 'мульт',
+    'фильм', 'кино', 'сериал', 'сериалы', 'игра', 'игры', 'товар', 'товары',
+    'комедия', 'боевик', 'триллер', 'ужасы', 'хоррор', 'драма', 'фантастика',
+    'фэнтези', 'детектив', 'мелодрама', 'документалка', 'документальный',
+    'shorts', 'ova', 'ona', 'покупка', 'купить', 'посмотреть',
+}
+
+
+def _is_genre_only_query(query):
+    words = [w.lower().replace('ё', 'е') for w in re.findall(r'[A-Za-zА-Яа-яЁё0-9]+', query or '')]
+    return bool(words) and all(w in GENRE_ONLY_WORDS for w in words)
+
+
+def _looks_like_comment_noise(text):
+    t = (text or '').strip()
+    if not t or '@' in t:
+        return True
+    if len(t.split()) > 6:
+        return True
+    low = t.lower().replace('ё', 'е')
+    return any(k in low for k in (
+        'мелочиться', 'соседи', 'коммент', 'подпис', 'рекоменд', 'отличие', 'лучших',
+    ))
+
+
+def _title_matches(expected, candidate):
+    a = re.sub(r'\W+', ' ', (expected or '').lower().replace('ё', 'е')).strip()
+    b = re.sub(r'\W+', ' ', (candidate or '').lower().replace('ё', 'е')).strip()
+    if not a or not b:
+        return True
+    if a in b or b in a:
+        return True
+    return SequenceMatcher(None, a, b).ratio() >= 0.42
+
 
 def parse_caption(caption):
     raw = (caption or '').strip()
@@ -757,11 +783,11 @@ def parse_caption(caption):
     kind = None
     if re.search(r'(куп|заказ|покуп|товар|шоп|магазин|корзин)', low):
         shelf, kind = 'buy', 'product'
-    if re.search(r'(фильм|кино|сериал|посмотр|смотреть|сезон|серию|киношк)', low):
+    if re.search(r'(фильм|кино|сериал|посмотр|смотреть|сезон|серию|киношк|аниме|anime|мульт)', low):
         shelf = shelf or 'watch'
         if 'сериал' in low:
             kind = kind or 'series'
-        elif 'фильм' in low or 'кино' in low:
+        elif any(w in low for w in ('фильм', 'кино', 'аниме', 'anime', 'мульт')):
             kind = kind or 'movie'
         else:
             kind = kind or 'auto'
@@ -782,11 +808,11 @@ def best_ocr_query(lines, w, h):
             continue
         if any(k in low for k in ('подписаться', 'рекоменд', 'главная', 'shorts', 'ютуб', 'youtube', 'поиск', 'войти')):
             continue
-        if ln['y'] / h > 0.62 or _looks_like_comment_noise(t):
-            continue
         if re.search(r'^\d{1,2}:\d{2}', low) and len(low) < 20:
             continue
         if re.search(r'\b\d+[.,]?\d*\s*(тыс|млн|k|m)\b', low):
+            continue
+        if ln['y'] / h > 0.62 or _looks_like_comment_noise(t):
             continue
         words = [
             wd for wd in re.findall(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-\.']+", t)
@@ -813,9 +839,6 @@ def best_ocr_query(lines, w, h):
     return ' '.join(c['text'] for c in group)[:80]
 
 
-# --------------------------------------------------------------------------
-# Ссылки маркетплейсов и распознавание товара по URL
-# --------------------------------------------------------------------------
 URL_RE = re.compile(r'https?://[^\s<>"]+', re.I)
 BAD_TITLE_RE = re.compile(
     r'(доступ ограничен|captcha|robot|антибот|ozon\.ru|wildberries|яндекс\s*маркет|страница не найдена|404)',
@@ -864,6 +887,7 @@ def _extract_meta(html_text, names):
             return html.unescape(m.group(1)).strip()
     return ''
 
+
 def _wb_basket_num(nm_id):
     ranges = (
         (14399999, 1), (28799999, 2), (43199999, 3), (71999999, 4), (100799999, 5),
@@ -876,6 +900,7 @@ def _wb_basket_num(nm_id):
         if nm_id <= limit:
             return basket
     return 22
+
 
 def _wb_image_candidates(*urls):
     nm = None
@@ -898,9 +923,16 @@ def _wb_image_candidates(*urls):
         out.append(f'https://{h}/vol{vol}/part{part}/{nm}/images/big/1.webp')
         out.append(f'https://{h}/vol{vol}/part{part}/{nm}/images/big/1.jpg')
     return out
- 
+
+
+PRICE_RE = re.compile(
+    r'(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{2,8})\s*(?:₽|руб(?:\.|\s|лей|ля)?|р\.)(?!\s*/\s*мес)',
+    re.I,
+)
+
+
 async def recognize_marketplace_url(url, hint_title=''):
-    """Создаёт карточку товара по ссылке на маркетплейс. В buy_links — только исходная ссылка."""
+    """Создаёт карточку товара по ссылке. В buy_links — только исходная ссылка."""
     source_label = 'Маркетплейс'
     try:
         host = (urlparse(url).netloc or '').lower().replace('www.', '')
@@ -970,15 +1002,11 @@ async def recognize_marketplace_url(url, hint_title=''):
             except Exception as e:  # noqa: B902
                 log.info('market og:image download failed: %s', e)
 
-        # Попытка №2: превью через TelegramBot User-Agent (без случайного веб-поиска).
         if not cover:
             try:
                 mr = await http.get(
                     url,
-                    headers={
-                        'User-Agent': 'TelegramBot (like TwitterBot)',
-                        'Accept': 'text/html,*/*',
-                    },
+                    headers={'User-Agent': 'TelegramBot (like TwitterBot)', 'Accept': 'text/html,*/*'},
                     timeout=10,
                 )
                 resolved_url = str(mr.url)
@@ -998,7 +1026,6 @@ async def recognize_marketplace_url(url, hint_title=''):
             except Exception as e:  # noqa: B902
                 log.info('market tgbot preview fetch failed: %s', e)
 
-        # Попытка №3: для Wildberries тянем фото напрямую по артикулу nmId из ссылки.
         if not cover and (source_label == 'Wildberries' or 'wildberries.ru' in resolved_url or 'wb.ru' in resolved_url):
             for cand in _wb_image_candidates(resolved_url, url):
                 try:
@@ -1020,8 +1047,8 @@ async def recognize_marketplace_url(url, hint_title=''):
         out.update({
             'kind': 'product',
             'title': title[:120],
-            'subtitle': f'товар · {source_label}',
-            'overview': f'Ссылка: {url}',
+            'subtitle': f'товар · {source_label}' if cover else f'{source_label} не отдал фото',
+            'overview': f'Ссылка: {url}' if cover else f'Площадка закрыла доступ с сервера. Ссылка: {url}',
             'poster_url': None,
             'cover': cover,
             'shot': cover,
@@ -1039,9 +1066,6 @@ async def recognize_marketplace_url(url, hint_title=''):
         return out
 
 
-# --------------------------------------------------------------------------
-# Vision-модель Gemini
-# --------------------------------------------------------------------------
 def _strip_json(text):
     text = (text or '').strip()
     if text.startswith('```'):
@@ -1074,7 +1098,7 @@ async def ai_recognize(image_bytes, caption):
         '{"kind":"movie|series|game|product|unknown","title":"точное название","query":"поисковый запрос",'
         '"description":"1–2 предложения о фильме/сериале/игре или о товаре","confidence":0-100}\n'
         'Правила: kind=movie — фильм, kind=series — сериал, kind=game — видеоигра (для игр только покупка, без «смотреть»), kind=product — товар.\n'
-        'Важно: игнорируй комментарии, ники (@...) и подписи зрителей под видео; название бери только с самого кадра/обложки, а подпись-жанр используй только как подсказку типа.\n'
+        'Важно: игнорируй комментарии, ники (@...) и подписи зрителей под видео; если подпись — только жанр/категория, бери название строго со скриншота.\n'
         'Подпись пользователя: ' + (caption or '(пусто)')
     )
     url = f'[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){GEMINI_MODEL}:generateContent'
@@ -1114,9 +1138,6 @@ async def ai_recognize(image_bytes, caption):
         return None
 
 
-# --------------------------------------------------------------------------
-# Поиск фильмов (TMDB), игр/товаров (ddgs), ссылки и цены
-# --------------------------------------------------------------------------
 async def _tmdb_get(http, path, params):
     p = dict(params)
     p['api_key'] = TMDB_API_KEY
@@ -1225,16 +1246,10 @@ def _ddg_images_sync(query):
         except ImportError:
             from duckduckgo_search import DDGS
         with DDGS() as ddgs:
-            return list(ddgs.images(query=query, region='ru-ru', safesearch='moderate', max_results=8))
+            return list(ddgs.images(query=query, region='ru-ru', safesearch='moderate', max_results=6))
     except Exception as e:  # noqa: B902
         log.warning('ddg images failed: %s', e)
         return []
-
-
-PRICE_RE = re.compile(
-    r'(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{2,8})\s*(?:₽|руб(?:\.|\s|лей|ля)?|р\.)(?!\s*/\s*мес)',
-    re.I,
-)
 
 
 def build_market_links(query):
@@ -1262,39 +1277,8 @@ def build_game_buy_links(query):
     ]
 
 
-def _ddg_text_sync(query):
-    try:
-        try:
-            from ddgs import DDGS
-        except ImportError:
-            from duckduckgo_search import DDGS
-        with DDGS() as ddgs:
-            return list(ddgs.text(query=query, region='ru-ru', safesearch='moderate', max_results=5))
-    except Exception as e:  # noqa: B902
-        log.warning('ddg text failed: %s', e)
-        return []
-
-
-async def estimate_price(query):
-    if not query:
-        return None
-    results = await asyncio.to_thread(_ddg_text_sync, f'{query} цена')
-    vals = []
-    for r in results[:5]:
-        txt = f"{r.get('title') or ''} {r.get('body') or ''}"
-        for m in PRICE_RE.finditer(txt):
-            n = int(re.sub(r'\D', '', m.group(1)))
-            if 100 <= n <= 300000:
-                vals.append(n)
-    if not vals:
-        return None
-    vals.sort()
-    mid = vals[len(vals) // 2]
-    return '≈ ' + format(mid, ',').replace(',', ' ') + ' ₽'
-
-
 async def game_search(http, query):
-    if not query:
+    if not query or _looks_like_comment_noise(query):
         return None
     results = await asyncio.to_thread(_ddg_images_sync, f'{query} game cover art')
     for r in results[:6]:
@@ -1373,9 +1357,6 @@ async def product_search(http, query, prefer_query_title=True):
     return None
 
 
-# --------------------------------------------------------------------------
-# Главная функция распознавания
-# --------------------------------------------------------------------------
 DEFAULT_RESULT = {
     'kind': 'movie', 'title': 'Без названия', 'subtitle': '',
     'overview': '', 'poster_url': None, 'cover': None, 'source_label': '',
@@ -1392,40 +1373,16 @@ def _minimal_result(kind, title, description, conf):
         'overview': description or '',
         'poster_url': None,
         'cover': None,
-        'source_label': 'ИИ',
+        'source_label': 'ваш скриншот',
         'source_url': None,
-        'facts': [['Источник', 'ИИ']],
+        'facts': [['Источник', 'ваш скриншот']],
         'conf': int(max(30, min(92, conf or 55))),
         'rating': None,
         'price': None,
         'buy_links': [],
         'watch_links': [],
     }
-GENRE_ONLY_WORDS = {
-    'аниме', 'anime', 'дорама', 'dorama', 'мультфильм', 'мультик', 'мульт',
-    'фильм', 'кино', 'сериал', 'сериалы', 'игра', 'игры', 'товар', 'товары',
-    'комедия', 'боевик', 'триллер', 'ужасы', 'хоррор', 'драма', 'фантастика',
-    'фэнтези', 'детектив', 'мелодрама', 'документалка', 'документальный',
-    'shorts', 'ova', 'ona', 'покупка', 'купить', 'посмотреть',
-}
 
-
-def _is_genre_only_query(query):
-    words = [w.lower().replace('ё', 'е') for w in re.findall(r'[A-Za-zА-Яа-яЁё0-9]+', query or '')]
-    return bool(words) and all(w in GENRE_ONLY_WORDS for w in words)
-
-
-def _looks_like_comment_noise(text):
-    t = (text or '').strip()
-    if not t or '@' in t:
-        return True
-    words = t.split()
-    if len(words) > 6:
-        return True
-    low = t.lower().replace('ё', 'е')
-    return any(k in low for k in (
-        'мелочиться', 'соседи', 'коммент', 'подпис', 'рекоменд', 'отличие', 'лучших',
-    ))
 
 async def recognize_image(data, caption):
     im = load_image(data)
@@ -1440,92 +1397,95 @@ async def recognize_image(data, caption):
     parsed = parse_caption(caption or '')
     ocr_text = best_ocr_query(lines, im.width, im.height)
     caption_query = '' if _is_genre_only_query(parsed['query']) else parsed['query']
-    caption_query = '' if _is_genre_only_query(parsed['query']) else parsed['query']
     safe_ocr = '' if _looks_like_comment_noise(ocr_text) else ocr_text
-    fallback_query = safe_ocr or caption_query
-    query = fallback_query
-
 
     ai = await ai_recognize(data, caption)
+    ai_kind = (ai.get('kind') if ai else None) or None
+    ai_title = ((ai.get('title') if ai else '') or '').strip()
+    ai_query = ((ai.get('query') if ai else '') or '').strip()
+    if _is_genre_only_query(ai_title):
+        ai_title = ''
+    if _is_genre_only_query(ai_query):
+        ai_query = ''
+
+    primary_query = ai_query or ai_title or safe_ocr or caption_query
+    query = primary_query
+
     result = None
     timeout = httpx.Timeout(15.0, connect=8.0)
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
-        ai_kind = ai.get('kind') if ai else None
-        ai_query = (ai.get('query') or ai.get('title') or '') if ai else ''
-
         if ai_kind in ('movie', 'series'):
-            q = ai_query or ai_title or ocr_text or caption_query
-            if q:
-                query = q
-                result = await tmdb_search(http, q, ai_kind)
+            if primary_query:
+                candidate = await tmdb_search(http, primary_query, ai_kind)
+                if candidate and _title_matches(ai_title or safe_ocr, candidate.get('title')):
+                    result = candidate
             if not result:
-                result = _minimal_result(ai_kind, ai.get('title') or q, ai.get('description'), ai.get('confidence'))
+                result = _minimal_result(
+                    ai_kind,
+                    ai_title or safe_ocr or caption_query or 'Без названия',
+                    (ai.get('description') if ai else '') or '',
+                    (ai.get('confidence') if ai else 0) or 50,
+                )
+                result['watch_links'] = build_watch_links(result['title'])
         elif ai_kind == 'game':
-            q = ai_query or fallback_query
-            if q:
-                query = q
-                result = await game_search(http, q)
+            if primary_query:
+                result = await game_search(http, primary_query)
             if not result:
-                title_game = (ai.get('title') or q or 'Игра')[:120]
-                result = _minimal_result('game', title_game, ai.get('description'), ai.get('confidence'))
+                title_game = (ai_title or safe_ocr or caption_query or 'Игра')[:120]
+                result = _minimal_result('game', title_game, (ai.get('description') if ai else '') or '', 50)
                 result['buy_links'] = build_game_buy_links(title_game)
-                result['watch_links'] = []
         elif ai_kind == 'product':
-            q = ai_query or fallback_query
-            if q:
-                query = q
-                result = await product_search(http, q, prefer_query_title=True)
+            if primary_query:
+                result = await product_search(http, primary_query, prefer_query_title=True)
             if not result:
-                result = _minimal_result('product', ai.get('title') or q, ai.get('description'), ai.get('confidence'))
-            elif ai.get('title'):
-                result['title'] = str(ai['title'])[:90]
+                result = _minimal_result(
+                    'product',
+                    ai_title or safe_ocr or caption_query or 'Товар',
+                    (ai.get('description') if ai else '') or '',
+                    50,
+                )
+            elif ai_title:
+                result['title'] = ai_title[:90]
         else:
             kind_pref = parsed['kind']
-            if kind_pref == 'product':
-                result = await product_search(http, query, prefer_query_title=bool(parsed['query']))
-            elif kind_pref in ('movie', 'series'):
-                result = await tmdb_search(http, query, kind_pref)
-            elif kind_pref == 'auto':
-                result = await tmdb_search(http, query, None)
-            elif query:
-                result = await tmdb_search(http, query, None)
-                if not result:
-                    result = await product_search(http, query, prefer_query_title=bool(parsed['query']))
+            if kind_pref == 'product' and primary_query:
+                result = await product_search(http, primary_query, prefer_query_title=True)
+            elif kind_pref in ('movie', 'series') and primary_query:
+                candidate = await tmdb_search(http, primary_query, kind_pref)
+                if candidate and _title_matches(ai_title or safe_ocr, candidate.get('title')):
+                    result = candidate
+            elif primary_query:
+                candidate = await tmdb_search(http, primary_query, None)
+                if candidate and _title_matches(ai_title or safe_ocr, candidate.get('title')):
+                    result = candidate
+                elif kind_pref == 'auto' or parsed['shelf'] == 'buy':
+                    result = await product_search(http, primary_query, prefer_query_title=True)
+
             if not result:
                 kind = kind_pref if kind_pref in ('movie', 'series', 'game', 'product') else ('product' if parsed['shelf'] == 'buy' else 'movie')
-                ai_title = (ai.get('title') if ai else '') or ''
-                ai_desc = (ai.get('description') if ai else '') or ''
-                result = _minimal_result(kind, ai_title or query, ai_desc, (ai.get('confidence') if ai else 0) or 40)
-                result['cover'] = None
-                result['poster_url'] = None
-                result['buy_links'] = []
+                fallback_title = ai_title or safe_ocr or caption_query or 'Без названия'
+                result = _minimal_result(kind, fallback_title, (ai.get('description') if ai else '') or '', 40)
                 result['subtitle'] = 'в сети не нашлось — оставлю ваш скриншот'
-                result['source_label'] = 'ваш скриншот'
-                result['facts'] = [['Источник', 'ваш скриншот']]
-
 
     out = dict(DEFAULT_RESULT)
     out.update(result)
     if ai and ai.get('description') and not out.get('overview'):
         out['overview'] = ai['description']
-    if out.get('kind') == 'game':
-        out['watch_links'] = []
-        if not out.get('buy_links'):
-            out['buy_links'] = build_game_buy_links(out.get('title') or query)
-    elif out.get('kind') in ('movie', 'series') and not out.get('watch_links'):
-        out['watch_links'] = build_watch_links(out.get('title') or query)
+
     if out.get('kind') == 'product' and query:
-        if _is_genre_only_query(caption or '') or re.search(r'(аниме|anime|фильм|кино|сериал|синкай|miyazaki)', (caption or '' + ' ' + query).lower()):
+        if _is_genre_only_query(caption or '') or re.search(r'(аниме|anime|фильм|кино|сериал|синкай)', ((caption or '') + ' ' + query).lower()):
             out['kind'] = 'movie'
             out['buy_links'] = []
             out['watch_links'] = build_watch_links(out.get('title') or query)
         elif not out.get('buy_links'):
             out['buy_links'] = build_market_links(query)
-        if not out.get('price'):
-            try:
-                out['price'] = await estimate_price(query)
-            except Exception as e:  # noqa: B902
-                log.info('price estimate failed: %s', e)
+    elif out.get('kind') == 'game':
+        out['watch_links'] = []
+        if not out.get('buy_links'):
+            out['buy_links'] = build_game_buy_links(out.get('title') or query)
+    elif out.get('kind') in ('movie', 'series') and not out.get('watch_links'):
+        out['watch_links'] = build_watch_links(out.get('title') or query)
+
     out['shot'] = shot
     out['fallback'] = fallback
     out['query'] = query
@@ -1533,6 +1493,8 @@ async def recognize_image(data, caption):
 
 
 async def get_poster_bytes(result):
+    if result.get('source_label') == 'ваш скриншот':
+        return result.get('shot') or result.get('fallback')
     if result.get('cover'):
         return result['cover']
     url = result.get('poster_url')
@@ -1551,9 +1513,6 @@ async def get_poster_bytes(result):
     return result.get('fallback')
 
 
-# --------------------------------------------------------------------------
-# FastAPI: auth, API, статика, keep-alive
-# --------------------------------------------------------------------------
 bot_task = None
 keepalive_task = None
 
@@ -1689,7 +1648,6 @@ def _clean_shelf_name(raw):
     return name
 
 
-# ------------------------------ auth API ------------------------------------
 @app.post('/api/register')
 async def api_register(body: Credentials, request: Request, response: Response):
     username = re.sub(r'\s+', '', body.username or '').lower()
@@ -1757,7 +1715,6 @@ async def api_tg_link(user: dict = Depends(current_user)):
     return {'url': f'[https://t.me/](https://t.me/){BOT_USERNAME}?start={code}'}
 
 
-# ------------------------------ items API -----------------------------------
 @app.get('/api/items')
 async def api_items(user: dict = Depends(current_user)):
     rows = await db_list_active(user['id'])
@@ -1865,7 +1822,6 @@ async def api_delete(item_id: int, request: Request, user: dict = Depends(curren
     return {'ok': True}
 
 
-# ------------------------------ shelves API ---------------------------------
 @app.get('/api/shelves')
 async def api_shelves(user: dict = Depends(current_user)):
     rows = await db_list_shelves(user['id'])
@@ -1909,7 +1865,6 @@ async def api_shelf_delete(sid: int, request: Request, user: dict = Depends(curr
     return {'ok': True, 'moved': int(moved or 0), 'moved_to': moved_to or ''}
 
 
-# ------------------------------- admin API ----------------------------------
 @app.get('/api/admin/users')
 async def api_admin_users(admin: dict = Depends(admin_user)):
     rows = await db_admin_users()
