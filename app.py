@@ -1379,6 +1379,7 @@ def build_watch_links(title):
         {'label': 'Okko', 'url': '[https://okko.tv/search?query=](https://okko.tv/search?query=)' + enc},
         {'label': 'Wink', 'url': '[https://wink.ru/search?query=](https://wink.ru/search?query=)' + enc},
         {'label': 'Иви', 'url': '[https://www.ivi.ru/search/?q=](https://www.ivi.ru/search/?q=)' + enc},
+        {'label': 'ZONA', 'url': '[https://zona.plus/search/](https://zona.plus/search/)' + enc},
     ]
 
 
@@ -1968,9 +1969,15 @@ async def api_items(user: dict = Depends(current_user)):
     for r in rows:
         has_cover = bool(r['has_cover'])
         poster = r['poster_url'] or (f'/api/cover/{r["id"]}' if has_cover else f'/api/fallback/{r["id"]}')
-        watch_links = _row_json(r, 'watch_links')
-        if not watch_links and r['kind'] in ('movie', 'series'):
-            watch_links = build_watch_links(r['title'])
+        watch_links = list(_row_json(r, 'watch_links'))
+        if r['kind'] in ('movie', 'series'):
+            defaults = build_watch_links(r['title'])
+            existing_labels = {
+                str(x.get('label') or '').lower() for x in watch_links if isinstance(x, dict)
+            }
+            for d in defaults:
+                if d['label'].lower() not in existing_labels:
+                    watch_links.append(d)
         items.append({
             'id': r['id'],
             'kind': r['kind'],
