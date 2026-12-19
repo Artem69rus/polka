@@ -292,7 +292,7 @@ button{font-family:inherit}
 (function(){
   'use strict';
 
-  var KIND = { movie: 'Фильм', series: 'Сериал', product: 'Товар' };
+  var KIND = { movie: 'Фильм', series: 'Сериал', game: 'Игра', product: 'Товар', video: 'Видео' };
   var ACTIONS = {
     register: 'Регистрация', login: 'Вход', login_failed: 'Неудачный вход', logout: 'Выход',
     recognition: 'Распознавание', item_added: 'Карточка добавлена', item_edited: 'Карточка изменена',
@@ -323,6 +323,11 @@ button{font-family:inherit}
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
       return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
     });
+  }
+
+  function safeUrl(u){
+    var s = String(u == null ? '' : u).trim();
+    return /^https?:\/\//i.test(s) ? s : '';
   }
 
   function api(path, opts){
@@ -617,7 +622,9 @@ button{font-family:inherit}
   /* ---------- карточка ---------- */
   function linkChips(list){
     return (list || []).map(function(l){
-      return '<a class="buy-chip" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + ' ↗</a>';
+      var href = safeUrl(l && l.url);
+      if(!href) return '';
+      return '<a class="buy-chip" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(l.label || 'Ссылка') + ' ↗</a>';
     }).join('');
   }
 
@@ -651,8 +658,9 @@ button{font-family:inherit}
         '<select id="ovShelf" class="shelf-select">' + opts + '</select></div>';
     }
 
-    var sourceBtn = it.source_url
-      ? '<a class="btn ghost" href="' + esc(it.source_url) + '" target="_blank" rel="noopener">Источник ↗</a>'
+    var safeSrc = safeUrl(it.source_url);
+    var sourceBtn = safeSrc
+      ? '<a class="btn ghost" href="' + esc(safeSrc) + '" target="_blank" rel="noopener noreferrer">Источник ↗</a>'
       : '';
     var label = (it.title || '?').charAt(0).toUpperCase();
     var shot = it.has_shot
@@ -708,7 +716,7 @@ button{font-family:inherit}
     modalId = id;
     managerOpen = false;
     sheet.className = 'sheet edit-sheet';
-    var kindOpts = [['movie', 'Фильм'], ['series', 'Сериал'], ['product', 'Товар']].map(function(k){
+    var kindOpts = [['movie', 'Фильм'], ['series', 'Сериал'], ['game', 'Игра'], ['product', 'Товар'], ['video', 'Видео']].map(function(k){
       return '<option value="' + k[0] + '"' + (it.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>';
     }).join('');
     var shelfOpts = '';
