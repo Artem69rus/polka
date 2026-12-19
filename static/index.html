@@ -330,7 +330,7 @@ button{font-family:inherit}
     return /^https?:\/\//i.test(s) ? s : '';
   }
 
-  function fallbackWatchLinks(title){
+  function watchLinksForTitle(title){
     var q = String(title || '').trim();
     if(!q) return [];
     var enc = encodeURIComponent(q);
@@ -342,6 +342,10 @@ button{font-family:inherit}
       { label: 'Иви', url: 'https://www.ivi.ru/search/?q=' + enc },
       { label: 'ZONA', url: 'https://zona.plus/search/' + enc }
     ];
+  }
+
+  function isTmdbUrl(u){
+    return /(?:^|\.)(?:themoviedb\.org|tmdb\.org)(?:\/|$)/i.test(u);
   }
 
   function api(path, opts){
@@ -656,9 +660,10 @@ button{font-family:inherit}
       return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>';
     }).join('');
 
-    var rawWatch = (it.watch_links && it.watch_links.length)
-      ? it.watch_links
-      : ((it.kind === 'movie' || it.kind === 'series') ? fallbackWatchLinks(it.title) : []);
+    var isVideoMedia = (it.kind === 'movie' || it.kind === 'series' || it.kind === 'video');
+    var rawWatch = isVideoMedia
+      ? watchLinksForTitle(it.title)
+      : (it.watch_links || []);
     var watchHtml = linkChips(rawWatch);
     var buyHtml = linkChips(it.buy_links);
     var watchBlock = watchHtml ? '<div class="buy-links"><span class="lbl">Смотреть</span>' + watchHtml + '</div>' : '';
@@ -676,10 +681,7 @@ button{font-family:inherit}
     }
 
     var safeSrc = safeUrl(it.source_url);
-    if(!safeSrc && (it.kind === 'movie' || it.kind === 'series') && it.title){
-      safeSrc = 'https://www.themoviedb.org/search?query=' + encodeURIComponent(it.title);
-    }
-    var sourceBtn = safeSrc
+    var sourceBtn = (safeSrc && !isVideoMedia && !isTmdbUrl(safeSrc))
       ? '<a class="btn ghost" href="' + esc(safeSrc) + '" target="_blank" rel="noopener noreferrer">Источник ↗</a>'
       : '';
     var label = (it.title || '?').charAt(0).toUpperCase();
