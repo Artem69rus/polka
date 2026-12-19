@@ -1947,6 +1947,19 @@ def _clean_shelf_name(raw):
     return name
 
 
+def _youtube_watch_links(row, raw_links):
+    src = _safe_external_url(row['source_url'])
+    filtered = [
+        x for x in raw_links
+        if isinstance(x, dict) and 'youtube' in str(x.get('label') or '').lower()
+    ]
+    if filtered:
+        return filtered
+    if src and is_youtube_url(src):
+        return [{'label': 'YouTube', 'url': src}]
+    return []
+
+
 @app.post('/api/register')
 async def api_register(body: Credentials, request: Request, response: Response):
     username = re.sub(r'\s+', '', body.username or '').lower()
@@ -2030,6 +2043,8 @@ async def api_items(user: dict = Depends(current_user)):
             for d in defaults:
                 if d['label'].lower() not in existing_labels:
                     watch_links.append(d)
+        elif r['kind'] == 'video':
+            watch_links = _youtube_watch_links(r, watch_links)
         items.append({
             'id': r['id'],
             'kind': r['kind'],
@@ -2099,6 +2114,8 @@ async def api_patch(item_id: int, body: ItemPatch, request: Request, user: dict 
     if title is not None or kind is not None:
         if updated['kind'] in ('movie', 'series'):
             await db_set_links(item_id, 'watch_links', build_watch_links(updated['title']))
+        elif updated['kind'] == 'video':
+            await db_set_links(item_id, 'watch_links', _youtube_watch_links(row, _row_json(row, 'watch_links')))
         elif updated['kind'] == 'game':
             await db_set_links(item_id, 'watch_links', [])
             await db_set_links(item_id, 'buy_links', build_game_buy_links(updated['title']))
