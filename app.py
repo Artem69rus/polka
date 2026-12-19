@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Полка — скриншот → карточка → полка.
+Полка — скриншот / маркетплейс / YouTube → черновик → полка.
 """
 import asyncio
 import base64
@@ -444,6 +444,51 @@ async def db_set_links(item_id, field, links):
     )
 
 
+async def db_replace_item_recognition(item_id, user_id, result):
+    links_watch = result.get('watch_links') or []
+    links_buy = result.get('buy_links') or []
+    facts = result.get('facts') or []
+    return await with_db(
+        lambda con: con.fetchrow(
+            """update items set
+                   kind = $3,
+                   title = $4,
+                   subtitle = $5,
+                   overview = $6,
+                   poster_url = $7,
+                   cover = coalesce($8, cover),
+                   fallback = coalesce($9, fallback),
+                   source_label = $10,
+                   source_url = $11,
+                   facts = $12::jsonb,
+                   conf = $13,
+                   rating = $14,
+                   price = $15,
+                   buy_links = $16::jsonb,
+                   watch_links = $17::jsonb
+               where id = $1 and user_id = $2
+               returning id, title, kind""",
+            item_id,
+            user_id,
+            result.get('kind') or 'movie',
+            (result.get('title') or 'Без названия')[:200],
+            (result.get('subtitle') or '')[:300],
+            (result.get('overview') or '')[:3000],
+            result.get('poster_url'),
+            result.get('cover'),
+            result.get('fallback'),
+            result.get('source_label') or '',
+            result.get('source_url'),
+            json.dumps(facts, ensure_ascii=False),
+            int(result.get('conf') or 0),
+            result.get('rating'),
+            result.get('price'),
+            json.dumps(links_buy, ensure_ascii=False),
+            json.dumps(links_watch, ensure_ascii=False),
+        )
+    )
+
+
 async def db_list_shelves(user_id):
     return await with_db(
         lambda con: con.fetch(
@@ -864,6 +909,162 @@ def is_marketplace_url(url):
     except Exception:  # noqa: B902
         pass
     return False
+
+
+def extract_youtube_id(url):
+    try:
+        u = urlparse(url or '')
+        host = (u.netloc or '').lower().replace('www.', '')
+        path = (u.path or '').strip('/')
+        if host == 'youtu.be' and path:
+            vid = path.split('/')[0]
+            return vid if re.fullmatch(r'[A-Za-z0-9_-]{6,20}', vid) else ''
+        if host in ('youtube.com', 'm.youtube.com', 'music.youtube.com'):
+            qs = dict(parse_qsl(u.query))
+            if qs.get('v') and re.fullmatch(r'[A-Za-z0-9_-]{6,20}', qs['v']):
+                return qs['v']
+            for prefix in ('shorts/', 'embed/', 'live/', 'v/'):
+                if path.startswith(prefix):
+                    vid = path[len(prefix):].split('/')[0]
+                    return vid if re.fullmatch(r'[A-Za-z0-9_-]{6,20}', vid) else ''
+    except Exception:  # noqa: B902
+        pass
+    return ''
+
+
+def is_youtube_url(url):
+    return bool(extract_youtube_id(url))
+
+
+def _clean_youtube_title(raw):
+    t = re.sub(r'\s+', ' ', html.unescape(raw or '')).strip()
+    t = re.sub(r'\s*[-|–—]\s*YouTube$', '', t, flags=re.I).strip()
+    return t[:140]
+
+
+def _extract_json_ld_video_desc(body):
+    for m in re.finditer(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', body, re.I | re.S):
+        raw = html.unescape(m.group(1) or '').strip()
+        if not raw:
+            continue
+        dm = re.search(r'"description"\s*:\s*"((?:\\.|[^"\\])*)"', raw)
+        if dm:
+            try:
+                return json.loads('"' + dm.group(1) + '"').strip()
+            except Exception:  # noqa: B902
+                return re.sub(r'\s+', ' ', dm.group(1)).strip()
+    return ''
+
+
+async def recognize_youtube_url(url, hint_title=''):
+    """Создаёт карточку видео/Shorts по ссылке на YouTube."""
+    vid = extract_youtube_id(url)
+    is_short = '/shorts/' in (url or '').lower()
+    canonical_url = f'https://www.youtube.com/shorts/{vid}' if (is_short and vid) else (
+        f'https://www.youtube.com/watch?v={vid}' if vid else url
+    )
+
+    title = ''
+    author = ''
+    description = ''
+    thumb_urls = []
+    if vid:
+        thumb_urls = [
+            f'https://i.ytimg.com/vi/{vid}/maxresdefault.jpg',
+            f'https://i.ytimg.com/vi/{vid}/sddefault.jpg',
+            f'https://i.ytimg.com/vi/{vid}/hqdefault.jpg',
+        ]
+
+    timeout = httpx.Timeout(12.0, connect=6.0)
+    async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
+        try:
+            oembed = await http.get(
+                'https://www.youtube.com/oembed',
+                params={'url': canonical_url, 'format': 'json'},
+            )
+            if oembed.status_code == 200:
+                od = oembed.json()
+                title = _clean_youtube_title(od.get('title') or '')
+                author = (od.get('author_name') or '').strip()
+                if od.get('thumbnail_url'):
+                    thumb_urls.insert(0, od['thumbnail_url'])
+        except Exception as e:  # noqa: B902
+            log.info('youtube oembed failed: %s', e)
+
+        try:
+            r = await http.get(
+                canonical_url,
+                headers={
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+                    'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.8',
+                },
+            )
+            if r.status_code == 200 and r.text:
+                body = r.text[:400000]
+                if not title:
+                    og_t = _extract_meta(body, ('og:title', 'twitter:title'))
+                    m_t = re.search(r'<title[^>]*>(.*?)</title>', body, re.I | re.S)
+                    title = _clean_youtube_title(og_t or (m_t.group(1) if m_t else ''))
+                description = (
+                    _extract_json_ld_video_desc(body)
+                    or _extract_meta(body, ('og:description', 'description'))
+                )
+                description = re.sub(r'\s+', ' ', description or '').strip()[:900]
+                og_img = _extract_meta(body, ('og:image', 'twitter:image'))
+                if og_img:
+                    thumb_urls.append(og_img)
+        except Exception as e:  # noqa: B902
+            log.info('youtube page fetch failed: %s', e)
+
+        cover = None
+        for tu in thumb_urls:
+            if not tu or not str(tu).startswith('http'):
+                continue
+            try:
+                ir = await http.get(tu, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'image/*'}, timeout=8)
+                if ir.status_code == 200 and 2500 <= len(ir.content) <= 8 * 1024 * 1024:
+                    im = load_image(ir.content)
+                    if min(im.size) >= 120:
+                        im.thumbnail((1080, 1080), LANCZOS)
+                        buf = io.BytesIO()
+                        im.save(buf, 'JPEG', quality=85, optimize=True)
+                        cover = buf.getvalue()
+                        break
+            except Exception:  # noqa: B902
+                continue
+
+    clean_hint = re.sub(r'\s+', ' ', (hint_title or '')).strip()[:140]
+    final_title = (clean_hint or title or ('YouTube Shorts' if is_short else 'YouTube видео'))[:120]
+    if clean_hint and title and clean_hint.lower() != title.lower():
+        description = f'Оригинал: {title}. ' + description if description else f'Оригинал: {title}'
+
+    fmt_label = 'YouTube Shorts' if is_short else 'YouTube'
+    facts = [['Источник', fmt_label]]
+    if author:
+        facts.append(['Канал', author[:100]])
+
+    fallback = cover or make_text_fallback(final_title, subtitle=fmt_label)
+    out = dict(DEFAULT_RESULT)
+    out.update({
+        'kind': 'video',
+        'title': final_title,
+        'subtitle': f'{fmt_label} · {author}' if author else fmt_label,
+        'overview': description[:900],
+        'poster_url': None,
+        'cover': cover,
+        'shot': cover,
+        'fallback': fallback,
+        'source_label': 'YouTube',
+        'source_url': url,
+        'facts': facts,
+        'conf': 92 if (title or cover) else 65,
+        'rating': None,
+        'price': None,
+        'buy_links': [],
+        'watch_links': [{'label': 'YouTube', 'url': url}],
+        'query': final_title,
+    })
+    return out
 
 
 def _clean_market_title(raw, source_label):
@@ -1408,6 +1609,12 @@ async def recognize_image(data, caption):
     if _is_genre_only_query(ai_query):
         ai_query = ''
 
+    hint_override = (caption or '').strip()
+    if hint_override and not _is_genre_only_query(hint_override):
+        parsed_hint = parse_caption(hint_override)
+        if parsed_hint['query'] and not ai_title:
+            ai_title = parsed_hint['query']
+
     primary_query = ai_query or ai_title or safe_ocr or caption_query
     query = primary_query
 
@@ -1782,7 +1989,7 @@ async def api_patch(item_id: int, body: ItemPatch, request: Request, user: dict 
     if shelf_id is not None and not await db_shelf_get(shelf_id, user['id']):
         raise HTTPException(status_code=404, detail='Полка не найдена')
     kind = body.kind
-    if kind is not None and kind not in ('movie', 'series', 'game', 'product'):
+    if kind is not None and kind not in ('movie', 'series', 'game', 'product', 'video'):
         raise HTTPException(status_code=400, detail='Неверный тип карточки')
     title = None if body.title is None else (body.title.strip()[:200] or None)
     subtitle = None if body.subtitle is None else body.subtitle.strip()[:300]
