@@ -8,6 +8,7 @@ Telegram-бот «Полка» (aiogram 3, long polling).
 """
 import html
 import io
+import json
 import logging
 import time
 
@@ -80,7 +81,6 @@ def _safe_links(val):
         return val
     if isinstance(val, str):
         try:
-            import json
             parsed = json.loads(val)
             return parsed if isinstance(parsed, list) else []
         except Exception:  # noqa: B902
@@ -90,7 +90,7 @@ def _safe_links(val):
 
 def _caption_text(item, draft=True):
     data = dict(item) if item is not None else {}
-    title = html.escape(str(data.get('title') or 'Без названия'))
+    title = html.escape(str(core._strip_prompt_prefixes(data.get('title') or '') or 'Без названия'))
     lines = [f'<b>{title}</b>']
     if data.get('subtitle'):
         lines.append(html.escape(str(data['subtitle'])))
@@ -234,18 +234,13 @@ async def _create_draft_from_photo(message, file_id, hint, user, mode='media', e
         if len(data) > 15 * 1024 * 1024:
             raise ValueError('файл больше 15 МБ')
 
-        caption = hint or ''
-        if mode == 'media' and caption and not core._is_genre_only_query(caption):
-            caption = f'Фильм или сериал. Подсказка пользователя: {caption}'
-        elif mode == 'product' and caption:
-            caption = f'Товар. Подсказка пользователя: {caption}'
-
+        caption = core._strip_prompt_prefixes(hint or '')
         result = await core.recognize_image(data, caption)
         if mode == 'media' and result.get('kind') == 'product':
             result['kind'] = 'movie'
             result['buy_links'] = []
             if not result.get('watch_links'):
-                result['watch_links'] = core.build_watch_links(result.get('title') or hint)
+                result['watch_links'] = core.build_watch_links(result.get('title') or caption)
         elif mode == 'product':
             result['kind'] = 'product'
             result['watch_links'] = []
@@ -449,7 +444,7 @@ async def on_media(message: Message):
         card_message_id=None,
     )
     await message.answer(
-        'Скриншот подгрузил. Напиши короткий комментарий (например: <code>Ходячие</code>) '
+        'Скриншот подгрузил. Напиши короткий комментарий (например: <code>Болтун</code>) '
         'или отправь <code>-</code>, чтобы определить без подсказки.',
         reply_markup=_main_kb(),
     )
@@ -534,13 +529,13 @@ async def on_text(message: Message):
         raw_shot = row['shot'] or row['fallback']
         if raw_shot:
             status = await message.answer('Пересобираю черновик с учётом правки…')
-            hint = f'Уточнение пользователя: {text}'
+            hint = core._strip_prompt_prefixes(text)
             result = await core.recognize_image(bytes(raw_shot), hint)
             if st.get('mode') == 'media' and result.get('kind') == 'product':
                 result['kind'] = 'movie'
                 result['buy_links'] = []
                 if not result.get('watch_links'):
-                    result['watch_links'] = core.build_watch_links(result.get('title') or text)
+                    result['watch_links'] = core.build_watch_links(result.get('title') or hint)
             await core.db_replace_item_recognition(row['id'], user['id'], result)
             preview = await _pick_preview(result, fallback_bytes=bytes(raw_shot))
             cap = _caption_text(result, draft=True)
@@ -636,7 +631,7 @@ async def cb_edit(cq: CallbackQuery):
             prompt = (
                 'Напиши новое название или подпись для видео (описание с YouTube сохранится).'
                 if row['kind'] == 'video'
-                else 'Напиши название, тип или комментарий для пересборки (например: <code>сериал Ходячие мертвецы</code>).'
+                else 'Напиши название, тип или комментарий для пересборки (например: <code>сериал Болтун</code>).'
             )
             await cq.message.reply(prompt)
     except Exception as e:  # noqa: B902
