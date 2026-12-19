@@ -508,7 +508,7 @@ button{font-family:inherit}
     '</button>';
   }
   function wireImages(root){
-    $('img[data-fallback]', root).forEach(function(im){
+    $$('img[data-fallback]', root).forEach(function(im){
       if(im.getAttribute('data-bound')) return;
       im.setAttribute('data-bound', '1');
       im.addEventListener('error', function(){
