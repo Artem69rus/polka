@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Полка</title>
-<meta name="x-build" content="index-v2">
+<meta name="x-build" content="index-v3">
 <style>
 *{box-sizing:border-box}
 :root{
@@ -185,6 +185,40 @@ button{font-family:inherit}
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
   html{scroll-behavior:auto}
 }
+
+/* ---------- bulk select mode ---------- */
+.btn-top.active{color:#1c1207;background:var(--amber);border-color:var(--amber);font-weight:700}
+.shelf.select-mode .card{border-color:#5a452e;box-shadow:inset 0 0 0 1px rgba(240,162,75,.28)}
+.shelf.select-mode .card.selected{
+  border-color:var(--amber);
+  background:linear-gradient(180deg,#2e2214,#22190f);
+  box-shadow:0 0 0 2px rgba(240,162,75,.55), 0 16px 26px -14px #000;
+  transform:translateY(-4px);
+}
+.sel-check{
+  position:absolute;right:8px;top:8px;z-index:3;
+  width:24px;height:24px;border-radius:999px;
+  border:1.5px solid rgba(242,232,213,.75);
+  background:rgba(20,16,12,.78);color:#1c1207;
+  display:none;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;pointer-events:none;
+}
+.shelf.select-mode .sel-check{display:flex}
+.shelf.select-mode .card.selected .sel-check{
+  background:var(--amber);border-color:var(--amber);color:#1c1207;
+}
+.bulk-bar{
+  position:sticky;bottom:18px;z-index:40;
+  margin:18px auto 0;max-width:760px;
+  background:rgba(28,22,17,.96);backdrop-filter:blur(10px);
+  border:1px solid #6b4d2b;border-radius:16px;
+  padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  box-shadow:0 24px 48px -18px #000;
+}
+.bulk-info{font-size:13px;color:var(--ink)}
+.bulk-info b{color:var(--amber);font-family:var(--mono)}
+.bulk-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
 </style>
 </head>
 <body>
@@ -232,6 +266,7 @@ button{font-family:inherit}
       <h1>ПОЛКА</h1>
     </div>
     <div class="top-actions">
+      <button class="btn-top" id="selectModeBtn" type="button" title="Режим выделения карточек" aria-pressed="false">⚙ Выбрать</button>
       <button class="btn-top" id="shelvesBtn" type="button">Полки</button>
       <button class="btn-top" id="adminBtn" type="button" hidden>Админ</button>
       <button class="btn-top" id="refreshBtn" type="button">Обновить</button>
@@ -262,6 +297,15 @@ button{font-family:inherit}
         <div class="tabs" id="tabs" role="tablist" aria-label="Фильтр полок"></div>
       </div>
       <div class="shelf" id="shelf"></div>
+      <div class="bulk-bar" id="bulkBar" hidden>
+        <div class="bulk-info">Выбрано: <b id="bulkCount">0</b></div>
+        <div class="bulk-actions">
+          <button class="btn-top" id="bulkSelectAllBtn" type="button">Выбрать все</button>
+          <button class="btn-top" id="bulkClearBtn" type="button">Снять выделение</button>
+          <button class="btn danger" id="bulkDeleteBtn" type="button">Удалить выбранные</button>
+          <button class="btn ghost" id="bulkDoneBtn" type="button">Готово</button>
+        </div>
+      </div>
     </section>
   </main>
 </div>
@@ -281,7 +325,8 @@ button{font-family:inherit}
   };
   var state = {
     user: null, items: [], shelves: [], filter: 'all',
-    cfg: { bot_username: '' }, pollTimer: null, lastJson: null
+    cfg: { bot_username: '' }, pollTimer: null, lastJson: null,
+    selectMode: false, selectedIds: []
   };
   var modalId = null;
   var managerOpen = false;
@@ -491,11 +536,13 @@ button{font-family:inherit}
         ? '<span class="c-rating">★ ' + esc(it.rating) + '</span>'
         : '<span class="c-src">' + esc(it.source_label || '') + '</span>';
     var label = (it.title || '?').charAt(0).toUpperCase();
-    return '<button class="card" type="button" data-id="' + it.id + '" aria-label="Открыть карточку: ' + esc(it.title) + '"' +
+    var isSel = state.selectMode && state.selectedIds.indexOf(it.id) >= 0;
+    return '<button class="card' + (isSel ? ' selected' : '') + '" type="button" data-id="' + it.id + '" aria-pressed="' + (isSel ? 'true' : 'false') + '" aria-label="Открыть карточку: ' + esc(it.title) + '"' +
       (animate ? ' style="animation-delay:' + (i * 70) + 'ms"' : '') + '>' +
       '<span class="poster">' +
         '<img src="' + esc(it.poster) + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="' + esc(it.fallback) + '" data-label="' + esc(label) + '">' +
         '<span class="kind' + (it.kind === 'product' ? ' buy' : '') + '">' + esc(KIND[it.kind] || 'Вещь') + '</span>' +
+        '<span class="sel-check" aria-hidden="true">' + (isSel ? '✓' : '') + '</span>' +
       '</span>' +
       '<span class="c-title">' + esc(it.title) + '</span>' +
       '<span class="c-meta">' + esc(it.subtitle || '') + '</span>' +
@@ -525,10 +572,67 @@ button{font-family:inherit}
       });
     });
   }
-  function renderShelf(animate){
-    var items = state.items.filter(function(it){
+  function visibleItems(){
+    return state.items.filter(function(it){
       return state.filter === 'all' || it.shelf_id === state.filter;
     });
+  }
+  function updateBulkBar(){
+    var bar = $('#bulkBar');
+    var btn = $('#selectModeBtn');
+    var cntEl = $('#bulkCount');
+    var delBtn = $('#bulkDeleteBtn');
+    if(btn){
+      btn.classList.toggle('active', state.selectMode);
+      btn.setAttribute('aria-pressed', state.selectMode ? 'true' : 'false');
+    }
+    shelfEl.classList.toggle('select-mode', state.selectMode);
+    if(!bar) return;
+    bar.hidden = !state.selectMode;
+    if(cntEl) cntEl.textContent = String(state.selectedIds.length);
+    if(delBtn) delBtn.disabled = state.selectedIds.length === 0;
+  }
+  function toggleSelectMode(force){
+    state.selectMode = (typeof force === 'boolean') ? force : !state.selectMode;
+    if(!state.selectMode) state.selectedIds = [];
+    renderShelf(false);
+    updateBulkBar();
+  }
+  function toggleItemSelection(id){
+    var idx = state.selectedIds.indexOf(id);
+    if(idx >= 0) state.selectedIds.splice(idx, 1);
+    else state.selectedIds.push(id);
+    renderShelf(false);
+    updateBulkBar();
+  }
+  function selectAllVisible(){
+    state.selectedIds = visibleItems().map(function(it){ return it.id; });
+    renderShelf(false);
+    updateBulkBar();
+  }
+  async function deleteSelectedItems(){
+    var ids = state.selectedIds.slice();
+    if(!ids.length) return;
+    if(!window.confirm('Удалить выбранные карточки (' + ids.length + ' шт.) с полки?')) return;
+    var ok = 0;
+    var fail = 0;
+    for(var i = 0; i < ids.length; i++){
+      try {
+        await api('/api/items/' + ids[i], { method: 'DELETE' });
+        ok++;
+      } catch(e){
+        fail++;
+      }
+    }
+    state.selectedIds = [];
+    state.selectMode = false;
+    await refresh();
+    updateBulkBar();
+    if(fail) toast('Удалено: ' + ok + ', ошибок: ' + fail);
+    else toast('Удалено карточек: ' + ok);
+  }
+  function renderShelf(animate){
+    var items = visibleItems();
     shelfEl.innerHTML = '';
     if(!items.length){
       var row0 = document.createElement('div');
@@ -577,8 +681,12 @@ button{font-family:inherit}
         if(state.filter !== 'all' && !shelves.some(function(s){ return s.id === state.filter; })){
           state.filter = 'all';
         }
+        var validIds = {};
+        items.forEach(function(x){ validIds[x.id] = 1; });
+        state.selectedIds = state.selectedIds.filter(function(id){ return validIds[id]; });
         renderTabs();
         renderShelf(false);
+        updateBulkBar();
         if(!overlay.hidden && modalId != null && !items.some(function(x){ return x.id === modalId; })){
           closeModal(true);
         }
@@ -899,7 +1007,12 @@ button{font-family:inherit}
     await refresh();
     toast('Обновлено');
   });
+  $('#selectModeBtn').addEventListener('click', function(){ toggleSelectMode(); });
   $('#shelvesBtn').addEventListener('click', function(){ openManager(); });
+  $('#bulkSelectAllBtn').addEventListener('click', function(){ selectAllVisible(); });
+  $('#bulkClearBtn').addEventListener('click', function(){ state.selectedIds = []; renderShelf(false); updateBulkBar(); });
+  $('#bulkDeleteBtn').addEventListener('click', function(){ deleteSelectedItems(); });
+  $('#bulkDoneBtn').addEventListener('click', function(){ toggleSelectMode(false); });
   $('#adminBtn').addEventListener('click', function(){ openAdmin(); });
   $('#side').addEventListener('click', function(e){
     if(e.target.closest('#tgLinkBtn')) connectTelegram();
@@ -908,12 +1021,19 @@ button{font-family:inherit}
     var tab = e.target.closest('.tab');
     if(!tab) return;
     state.filter = tab.dataset.filter === 'all' ? 'all' : parseInt(tab.dataset.filter, 10);
+    if(state.selectMode) state.selectedIds = [];
     renderTabs();
     renderShelf(true);
+    updateBulkBar();
   });
   shelfEl.addEventListener('click', function(e){
     var card = e.target.closest('.card');
-    if(card){ openModal(parseInt(card.dataset.id, 10)); return; }
+    if(card){
+      var cid = parseInt(card.dataset.id, 10);
+      if(state.selectMode) toggleItemSelection(cid);
+      else openModal(cid);
+      return;
+    }
     if(e.target.closest('#slotBtn')) openBot();
   });
   overlay.addEventListener('click', function(e){
