@@ -10,6 +10,7 @@ import html
 import io
 import json
 import logging
+import re
 import time
 
 from aiogram import Bot, Dispatcher, F
@@ -88,13 +89,39 @@ def _safe_links(val):
     return []
 
 
+def _strip_html_tags(text):
+    return re.sub(r'<[^>]+>', '', text or '')
+
+
+def _safe_caption(lines, limit=1024):
+    out = []
+    cur_len = 0
+    for ln in lines:
+        s = (ln or '').strip()
+        if not s:
+            continue
+        add_len = len(s) + (1 if out else 0)
+        if cur_len + add_len > limit:
+            break
+        out.append(s)
+        cur_len += add_len
+    text = '\n'.join(out)
+    # Страховка от незакрытых <b> / <a>
+    if text.count('<b>') > text.count('</b>'):
+        text = text.replace('<b>', '').replace('</b>', '')
+    if re.search(r'<a\b[^>]*>', text) and text.count('</a>') < len(re.findall(r'<a\b[^>]*>', text)):
+        # Убираем неполный хвост ссылки, если вдруг пролез
+        text = re.sub(r'<a\b[^>]*>[^<]*$', '', text)
+    return text[:limit]
+
+
 def _caption_text(item, draft=True):
     data = dict(item) if item is not None else {}
     title_raw = str(core._strip_prompt_prefixes(data.get('title') or '') or 'Без названия')
     title = html.escape(title_raw)
     lines = [f'<b>{title}</b>']
     if data.get('subtitle'):
-        lines.append(html.escape(str(data['subtitle'])))
+        lines.append(html.escape(str(data['subtitle'])[:140]))
     lines.append(f"{_kind_label(data.get('kind'))} · совпадение {int(data.get('conf') or 0)}%")
     if data.get('price'):
         lines.append(f"Цена: {html.escape(str(data['price']))}")
@@ -102,7 +129,7 @@ def _caption_text(item, draft=True):
         lines.append(f"Источник: {html.escape(str(data['source_label']))}")
     overview = (data.get('overview') or '').strip()
     if overview:
-        lines.append(html.escape(overview[:260]))
+        lines.append(html.escape(overview[:190]))
     buy_links = _safe_links(data.get('buy_links'))
     watch_links = _safe_links(data.get('watch_links'))
     kind = data.get('kind')
@@ -134,7 +161,7 @@ def _caption_text(item, draft=True):
         if watch_url:
             lines.append(f'Смотреть: <a href="{html.escape(str(watch_url))}">YouTube</a>')
     lines.append('Черновик готов. Подтвердить, отредактировать или отменить?' if draft else 'Куда положить?')
-    return '\n'.join(lines)[:1024]
+    return _safe_caption(lines, limit=1024)
 
 
 def _site_kb():
@@ -196,6 +223,49 @@ async def _pick_preview(result, fallback_bytes=None):
 def _short_err(exc):
     msg = str(exc or 'Ошибка').replace('\n', ' ').strip()
     return msg[:160] if msg else 'Ошибка'
+
+
+async def _send_or_edit_card(message, chat_id, preview_bytes, cap_html, kb, edit_msg_id=None):
+    plain_cap = _strip_html_tags(cap_html)[:1024]
+    if edit_msg_id:
+        try:
+            await bot.edit_message_media(
+                chat_id=chat_id,
+                message_id=edit_msg_id,
+                media=InputMediaPhoto(media=BufferedInputFile(preview_bytes, filename='cover.jpg'), caption=cap_html),
+                reply_markup=kb,
+            )
+            return edit_msg_id
+        except Exception:  # noqa: B902
+            try:
+                await bot.edit_message_media(
+                    chat_id=chat_id,
+                    message_id=edit_msg_id,
+                    media=InputMediaPhoto(
+                        media=BufferedInputFile(preview_bytes, filename='cover.jpg'),
+                        caption=plain_cap,
+                        parse_mode=None,
+                    ),
+                    reply_markup=kb,
+                )
+                return edit_msg_id
+            except Exception:  # noqa: B902
+                pass
+    try:
+        sent = await message.answer_photo(
+            BufferedInputFile(preview_bytes, filename='cover.jpg'),
+            caption=cap_html,
+            reply_markup=kb,
+        )
+        return sent.message_id
+    except Exception:  # noqa: B902
+        sent = await message.answer_photo(
+            BufferedInputFile(preview_bytes, filename='cover.jpg'),
+            caption=plain_cap,
+            parse_mode=None,
+            reply_markup=kb,
+        )
+        return sent.message_id
 
 
 @dp.message(Command('start', 'help'))
@@ -274,26 +344,9 @@ async def _create_draft_from_photo(message, file_id, hint, user, mode='media', e
         cap = _caption_text(result, draft=True)
         kb = _draft_kb(item_id)
 
-        sent_msg_id = edit_msg_id
-        updated = False
-        if edit_msg_id:
-            try:
-                await bot.edit_message_media(
-                    chat_id=message.chat.id,
-                    message_id=edit_msg_id,
-                    media=InputMediaPhoto(media=BufferedInputFile(preview, filename='cover.jpg'), caption=cap),
-                    reply_markup=kb,
-                )
-                updated = True
-            except Exception:  # noqa: B902
-                updated = False
-        if not updated:
-            sent = await message.answer_photo(
-                BufferedInputFile(preview, filename='cover.jpg'),
-                caption=cap,
-                reply_markup=kb,
-            )
-            sent_msg_id = sent.message_id
+        sent_msg_id = await _send_or_edit_card(
+            message, message.chat.id, preview, cap, kb, edit_msg_id=edit_msg_id
+        )
 
         _set_flow(
             message.chat.id,
@@ -329,10 +382,12 @@ async def _create_draft_from_url(message, url, hint_title, user):
         await core.db_log(user['id'], user['username'], 'draft_market_url', str(result.get('title') or url))
 
         preview = await _pick_preview(result)
-        sent = await message.answer_photo(
-            BufferedInputFile(preview or result['fallback'], filename='cover.jpg'),
-            caption=_caption_text(result, draft=True),
-            reply_markup=_draft_kb(item_id),
+        sent_msg_id = await _send_or_edit_card(
+            message,
+            message.chat.id,
+            preview or result['fallback'],
+            _caption_text(result, draft=True),
+            _draft_kb(item_id),
         )
         _set_flow(
             message.chat.id,
@@ -341,7 +396,7 @@ async def _create_draft_from_url(message, url, hint_title, user):
             file_id=None,
             url=url,
             mode='product',
-            card_message_id=sent.message_id,
+            card_message_id=sent_msg_id,
         )
         try:
             await status.delete()
@@ -379,26 +434,14 @@ async def _create_draft_from_youtube(message, url, hint_title, user, existing_it
         cap = _caption_text(result, draft=True)
         kb = _draft_kb(item_id)
 
-        sent_msg_id = edit_msg_id
-        updated = False
-        if edit_msg_id:
-            try:
-                await bot.edit_message_media(
-                    chat_id=message.chat.id,
-                    message_id=edit_msg_id,
-                    media=InputMediaPhoto(media=BufferedInputFile(preview or result['fallback'], filename='cover.jpg'), caption=cap),
-                    reply_markup=kb,
-                )
-                updated = True
-            except Exception:  # noqa: B902
-                updated = False
-        if not updated:
-            sent = await message.answer_photo(
-                BufferedInputFile(preview or result['fallback'], filename='cover.jpg'),
-                caption=cap,
-                reply_markup=kb,
-            )
-            sent_msg_id = sent.message_id
+        sent_msg_id = await _send_or_edit_card(
+            message,
+            message.chat.id,
+            preview or result['fallback'],
+            cap,
+            kb,
+            edit_msg_id=edit_msg_id,
+        )
 
         _set_flow(
             message.chat.id,
@@ -550,26 +593,9 @@ async def on_text(message: Message):
             preview = await _pick_preview(result, fallback_bytes=bytes(raw_shot))
             cap = _caption_text(result, draft=True)
             kb = _draft_kb(row['id'])
-            card_id = st.get('card_message_id')
-            updated = False
-            if card_id:
-                try:
-                    await bot.edit_message_media(
-                        chat_id=message.chat.id,
-                        message_id=card_id,
-                        media=InputMediaPhoto(media=BufferedInputFile(preview, filename='cover.jpg'), caption=cap),
-                        reply_markup=kb,
-                    )
-                    updated = True
-                except Exception:  # noqa: B902
-                    updated = False
-            if not updated:
-                sent = await message.answer_photo(
-                    BufferedInputFile(preview, filename='cover.jpg'),
-                    caption=cap,
-                    reply_markup=kb,
-                )
-                card_id = sent.message_id
+            card_id = await _send_or_edit_card(
+                message, message.chat.id, preview, cap, kb, edit_msg_id=st.get('card_message_id')
+            )
             _set_flow(message.chat.id, step='review', item_id=row['id'], mode=st.get('mode', 'media'), card_message_id=card_id)
             try:
                 await status.delete()
@@ -669,7 +695,7 @@ async def cb_confirm(cq: CallbackQuery):
         cap = (getattr(cq.message, 'caption', None) or getattr(cq.message, 'text', None) or '') if cq.message else ''
         add = f'\n\n✓ На полке «{label}»'
         if add.strip() not in cap:
-            cap = (cap + add)[:1024]
+            cap = _safe_caption([cap, add], limit=1024)
         if cq.message and hasattr(cq.message, 'edit_caption') and getattr(cq.message, 'caption', None) is not None:
             try:
                 await cq.message.edit_caption(caption=cap, reply_markup=_site_kb() or EMPTY_KB)
@@ -702,7 +728,8 @@ async def cb_delete(cq: CallbackQuery):
         await core.db_log(user['id'], user['username'], 'item_deleted', str(row['title'] or ''), '')
         if cq.message:
             try:
-                cap = ((getattr(cq.message, 'caption', None) or '') + '\n\n✖️ Отменено')[:1024]
+                base = getattr(cq.message, 'caption', None) or ''
+                cap = _safe_caption([base, '✖️ Отменено'], limit=1024)
                 await cq.message.edit_caption(caption=cap, reply_markup=EMPTY_KB)
             except Exception:  # noqa: B902
                 try:
