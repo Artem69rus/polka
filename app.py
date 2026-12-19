@@ -65,6 +65,11 @@ SESSION_COOKIE = 'polka_session'
 SESSION_DAYS = 30
 
 
+def _safe_external_url(url):
+    u = (url or '').strip()
+    return u if u.startswith(('https://', 'http://')) else None
+
+
 def hash_password(password):
     salt = secrets.token_bytes(16)
     dk = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 150000)
@@ -1270,7 +1275,7 @@ async def recognize_marketplace_url(url, hint_title=''):
             'shot': cover,
             'fallback': fallback,
             'source_label': source_label,
-            'source_url': url,
+            'source_url': _safe_external_url(url),
             'facts': [['Источник', source_label]],
             'conf': 85 if cover else 65,
             'rating': None,
@@ -1521,7 +1526,7 @@ async def game_search(http, query):
                 'poster_url': None,
                 'cover': buf.getvalue(),
                 'source_label': 'веб-поиск',
-                'source_url': r.get('url') or url,
+                'source_url': _safe_external_url(r.get('url') or url),
                 'facts': [['Источник', 'обложка игры']],
                 'conf': 80,
                 'rating': None,
@@ -1562,7 +1567,7 @@ async def product_search(http, query, prefer_query_title=True):
                 'poster_url': None,
                 'cover': buf.getvalue(),
                 'source_label': 'веб-поиск',
-                'source_url': r.get('url') or url,
+                'source_url': _safe_external_url(r.get('url') or url),
                 'facts': [['Найдено', f'по запросу «{query}»']],
                 'conf': 82 if r.get('title') else 74,
                 'rating': None,
@@ -1581,6 +1586,27 @@ DEFAULT_RESULT = {
     'source_url': None, 'facts': [], 'conf': 0, 'rating': None,
     'price': None, 'buy_links': [], 'watch_links': [],
 }
+
+_RECOG_CACHE = {}
+_RECOG_CACHE_TTL = 7200.0
+
+
+def _cache_get(key):
+    entry = _RECOG_CACHE.get(key)
+    if not entry:
+        return None
+    ts, val = entry
+    if (asyncio.get_running_loop().time() - ts) > _RECOG_CACHE_TTL:
+        _RECOG_CACHE.pop(key, None)
+        return None
+    return dict(val)
+
+
+def _cache_set(key, val):
+    if len(_RECOG_CACHE) > 256:
+        oldest = next(iter(_RECOG_CACHE))
+        _RECOG_CACHE.pop(oldest, None)
+    _RECOG_CACHE[key] = (asyncio.get_running_loop().time(), dict(val))
 
 
 def _ai_media_result(kind, title, description, conf):
@@ -1623,8 +1649,17 @@ def _minimal_result(kind, title, description, conf):
 
 
 async def recognize_image(data, caption):
+    clean_caption = _strip_prompt_prefixes(caption or '')
+    cache_key = hashlib.sha256(data).hexdigest() + '|' + clean_caption.lower()
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     im = load_image(data)
-    tokens, lines = await asyncio.to_thread(ocr_image, im)
+    (tokens, lines), ai = await asyncio.gather(
+        asyncio.to_thread(ocr_image, im),
+        ai_recognize(data, clean_caption),
+    )
     cleaned = await asyncio.to_thread(clean_screenshot, im, tokens)
     shot = await asyncio.to_thread(to_jpeg_bytes, cleaned, 1600, 84)
     fb_img = await asyncio.to_thread(make_fallback, cleaned)
@@ -1632,13 +1667,11 @@ async def recognize_image(data, caption):
     fb_img.save(fb_buf, 'JPEG', quality=82, optimize=True)
     fallback = fb_buf.getvalue()
 
-    clean_caption = _strip_prompt_prefixes(caption or '')
     parsed = parse_caption(clean_caption)
     ocr_text = best_ocr_query(lines, im.width, im.height)
     caption_query = '' if _is_genre_only_query(parsed['query']) else parsed['query']
     safe_ocr = '' if _looks_like_comment_noise(ocr_text) else ocr_text
 
-    ai = await ai_recognize(data, clean_caption)
     ai_kind = (ai.get('kind') if ai else None) or None
     ai_title = _strip_prompt_prefixes((ai.get('title') if ai else '') or '')
     ai_query = _strip_prompt_prefixes((ai.get('query') if ai else '') or '')
@@ -1716,6 +1749,7 @@ async def recognize_image(data, caption):
 
     out = dict(DEFAULT_RESULT)
     out.update(result)
+    out['source_url'] = _safe_external_url(out.get('source_url'))
     if ai_desc and not out.get('overview'):
         out['overview'] = ai_desc
 
@@ -1736,6 +1770,7 @@ async def recognize_image(data, caption):
     out['shot'] = shot
     out['fallback'] = fallback
     out['query'] = query
+    _cache_set(cache_key, out)
     return out
 
 
@@ -1989,7 +2024,7 @@ async def api_items(user: dict = Depends(current_user)):
             'poster': poster,
             'fallback': f'/api/fallback/{r["id"]}',
             'source_label': r['source_label'] or '',
-            'source_url': r['source_url'],
+            'source_url': _safe_external_url(r['source_url']),
             'facts': _row_json(r, 'facts'),
             'conf': r['conf'] or 0,
             'rating': r['rating'],
