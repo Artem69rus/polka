@@ -90,7 +90,8 @@ def _safe_links(val):
 
 def _caption_text(item, draft=True):
     data = dict(item) if item is not None else {}
-    title = html.escape(str(core._strip_prompt_prefixes(data.get('title') or '') or 'Без названия'))
+    title_raw = str(core._strip_prompt_prefixes(data.get('title') or '') or 'Без названия')
+    title = html.escape(title_raw)
     lines = [f'<b>{title}</b>']
     if data.get('subtitle'):
         lines.append(html.escape(str(data['subtitle'])))
@@ -118,6 +119,15 @@ def _caption_text(item, draft=True):
         lbl = html.escape(str(first_buy.get('label') or data.get('source_label') or 'Ссылка'))
         if buy_url:
             lines.append(f'Купить: <a href="{html.escape(str(buy_url))}">{lbl}</a>')
+    elif kind in ('movie', 'series'):
+        links = watch_links or core.build_watch_links(title_raw)
+        if links:
+            parts = [
+                f'<a href="{html.escape(str(x["url"]))}">{html.escape(str(x.get("label") or "Ссылка"))}</a>'
+                for x in links[:6] if isinstance(x, dict) and x.get('url')
+            ]
+            if parts:
+                lines.append('Смотреть: ' + ' · '.join(parts))
     elif kind == 'video':
         first_watch = watch_links[0] if (watch_links and isinstance(watch_links[0], dict)) else {}
         watch_url = first_watch.get('url') or data.get('source_url') or ''
