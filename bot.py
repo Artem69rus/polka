@@ -75,33 +75,52 @@ def _kind_label(kind):
     return KIND_LABEL.get(kind, 'Вещь')
 
 
+def _safe_links(val):
+    if isinstance(val, list):
+        return val
+    if isinstance(val, str):
+        try:
+            import json
+            parsed = json.loads(val)
+            return parsed if isinstance(parsed, list) else []
+        except Exception:  # noqa: B902
+            return []
+    return []
+
+
 def _caption_text(item, draft=True):
-    title = html.escape(str(item.get('title') or 'Без названия'))
+    data = dict(item) if item is not None else {}
+    title = html.escape(str(data.get('title') or 'Без названия'))
     lines = [f'<b>{title}</b>']
-    if item.get('subtitle'):
-        lines.append(html.escape(str(item['subtitle'])))
-    lines.append(f"{_kind_label(item.get('kind'))} · совпадение {int(item.get('conf') or 0)}%")
-    if item.get('price'):
-        lines.append(f"Цена: {html.escape(str(item['price']))}")
-    if item.get('source_label'):
-        lines.append(f"Источник: {html.escape(str(item['source_label']))}")
-    overview = (item.get('overview') or '').strip()
+    if data.get('subtitle'):
+        lines.append(html.escape(str(data['subtitle'])))
+    lines.append(f"{_kind_label(data.get('kind'))} · совпадение {int(data.get('conf') or 0)}%")
+    if data.get('price'):
+        lines.append(f"Цена: {html.escape(str(data['price']))}")
+    if data.get('source_label'):
+        lines.append(f"Источник: {html.escape(str(data['source_label']))}")
+    overview = (data.get('overview') or '').strip()
     if overview:
         lines.append(html.escape(overview[:260]))
-    buy_links = item.get('buy_links') or []
-    watch_links = item.get('watch_links') or []
-    kind = item.get('kind')
+    buy_links = _safe_links(data.get('buy_links'))
+    watch_links = _safe_links(data.get('watch_links'))
+    kind = data.get('kind')
     if kind == 'game' and buy_links:
         first = buy_links[0]
-        if first.get('url'):
-            lines.append(f'Купить: <a href="{html.escape(str(first["url"]))}">{html.escape(str(first.get("label") or "Ссылка"))}</a>')
+        if isinstance(first, dict) and first.get('url'):
+            lines.append(
+                f'Купить: <a href="{html.escape(str(first["url"]))}">'
+                f'{html.escape(str(first.get("label") or "Ссылка"))}</a>'
+            )
     elif kind == 'product':
-        buy_url = (buy_links[0].get('url') if buy_links else '') or item.get('source_url') or ''
-        lbl = html.escape(str((buy_links[0].get('label') if buy_links else '') or item.get('source_label') or 'Ссылка'))
+        first_buy = buy_links[0] if (buy_links and isinstance(buy_links[0], dict)) else {}
+        buy_url = first_buy.get('url') or data.get('source_url') or ''
+        lbl = html.escape(str(first_buy.get('label') or data.get('source_label') or 'Ссылка'))
         if buy_url:
             lines.append(f'Купить: <a href="{html.escape(str(buy_url))}">{lbl}</a>')
     elif kind == 'video':
-        watch_url = (watch_links[0].get('url') if watch_links else '') or item.get('source_url') or ''
+        first_watch = watch_links[0] if (watch_links and isinstance(watch_links[0], dict)) else {}
+        watch_url = first_watch.get('url') or data.get('source_url') or ''
         if watch_url:
             lines.append(f'Смотреть: <a href="{html.escape(str(watch_url))}">YouTube</a>')
     lines.append('Черновик готов. Подтвердить, отредактировать или отменить?' if draft else 'Куда положить?')
@@ -162,6 +181,11 @@ async def _pick_preview(result, fallback_bytes=None):
         return result.get('shot') or fallback_bytes or result.get('fallback')
     preview = await core.get_poster_bytes(result)
     return preview or fallback_bytes or result.get('fallback')
+
+
+def _short_err(exc):
+    msg = str(exc or 'Ошибка').replace('\n', ' ').strip()
+    return msg[:160] if msg else 'Ошибка'
 
 
 @dp.message(Command('start', 'help'))
@@ -558,6 +582,7 @@ async def cb_approve(cq: CallbackQuery):
     if not user:
         await cq.answer('Аккаунт не привязан', show_alert=True)
         return
+    item_id = None
     try:
         item_id = int(cq.data.split(':')[1])
         row = await core.db_get(item_id)
@@ -568,13 +593,21 @@ async def cb_approve(cq: CallbackQuery):
         if not shelves:
             await cq.answer('Сначала создайте полку на сайте', show_alert=True)
             return
-        cap = _caption_text(dict(row), draft=False)
+        cap = _caption_text(row, draft=False)
+        kb = _shelf_kb(item_id, shelves)
+        edited = False
         if cq.message and hasattr(cq.message, 'edit_caption'):
-            await cq.message.edit_caption(caption=cap, reply_markup=_shelf_kb(item_id, shelves))
+            try:
+                await cq.message.edit_caption(caption=cap, reply_markup=kb)
+                edited = True
+            except Exception as e:  # noqa: B902
+                log.warning('approve edit_caption fallback item=%s: %s', item_id, e)
+        if not edited and cq.message:
+            await cq.message.reply(cap, reply_markup=kb)
         await cq.answer('Выбери полку')
-    except Exception:  # noqa: B902
-        log.exception('approve failed')
-        await cq.answer('Ошибка', show_alert=True)
+    except Exception as e:  # noqa: B902
+        log.exception('approve failed item=%s user=%s', item_id, user['id'])
+        await cq.answer(f'Ошибка: {_short_err(e)}', show_alert=True)
 
 
 @dp.callback_query(F.data.startswith('edit:'))
@@ -606,9 +639,9 @@ async def cb_edit(cq: CallbackQuery):
                 else 'Напиши название, тип или комментарий для пересборки (например: <code>сериал Ходячие мертвецы</code>).'
             )
             await cq.message.reply(prompt)
-    except Exception:  # noqa: B902
+    except Exception as e:  # noqa: B902
         log.exception('edit callback failed')
-        await cq.answer('Ошибка', show_alert=True)
+        await cq.answer(f'Ошибка: {_short_err(e)}', show_alert=True)
 
 
 @dp.callback_query(F.data.startswith('confirm:'))
@@ -624,21 +657,26 @@ async def cb_confirm(cq: CallbackQuery):
         shelf_id = int(shelf_ids)
         row = await core.db_activate(item_id, shelf_id, user['id'])
         if not row:
-            await cq.answer('Полка не найдена')
+            await cq.answer('Полка не найдена', show_alert=True)
             return
         FLOW.pop(chat_id, None)
         label = row['shelf_name']
-        cap = (getattr(cq.message, 'caption', None) or '') if cq.message else ''
+        cap = (getattr(cq.message, 'caption', None) or getattr(cq.message, 'text', None) or '') if cq.message else ''
         add = f'\n\n✓ На полке «{label}»'
         if add.strip() not in cap:
             cap = (cap + add)[:1024]
-        if cq.message and hasattr(cq.message, 'edit_caption'):
-            await cq.message.edit_caption(caption=cap, reply_markup=_site_kb() or EMPTY_KB)
+        if cq.message and hasattr(cq.message, 'edit_caption') and getattr(cq.message, 'caption', None) is not None:
+            try:
+                await cq.message.edit_caption(caption=cap, reply_markup=_site_kb() or EMPTY_KB)
+            except Exception:  # noqa: B902
+                await cq.message.reply(f'✓ На полке «{label}»', reply_markup=_site_kb() or EMPTY_KB)
+        elif cq.message:
+            await cq.message.edit_text(f'✓ На полке «{label}»', reply_markup=_site_kb() or EMPTY_KB)
         await core.db_log(user['id'], user['username'], 'item_added', f"{row['title'] or ''} → {label}", '')
         await cq.answer(f'Добавлено на полку «{label}»')
-    except Exception:  # noqa: B902
+    except Exception as e:  # noqa: B902
         log.exception('confirm failed')
-        await cq.answer('Ошибка, попробуйте ещё раз', show_alert=True)
+        await cq.answer(f'Ошибка: {_short_err(e)}', show_alert=True)
 
 
 @dp.callback_query(F.data.startswith('delete:'))
@@ -652,7 +690,7 @@ async def cb_delete(cq: CallbackQuery):
         item_id = int(cq.data.split(':')[1])
         row = await core.db_get(item_id)
         if not row or row['user_id'] != user['id']:
-            await cq.answer('Карточка не найдена')
+            await cq.answer('Карточка не найдена', show_alert=True)
             return
         await core.db_delete(item_id, user['id'])
         FLOW.pop(chat_id, None)
@@ -667,9 +705,9 @@ async def cb_delete(cq: CallbackQuery):
                 except Exception:  # noqa: B902
                     pass
         await cq.answer('Отменено')
-    except Exception:  # noqa: B902
+    except Exception as e:  # noqa: B902
         log.exception('delete failed')
-        await cq.answer('Ошибка', show_alert=True)
+        await cq.answer(f'Ошибка: {_short_err(e)}', show_alert=True)
 
 
 async def start_polling():
