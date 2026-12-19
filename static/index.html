@@ -31,7 +31,6 @@ body::before{
 }
 button{font-family:inherit}
 [hidden]{display:none !important}
-
 /* ---------- auth screen ---------- */
 .gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
 .gate-card{width:min(420px,100%);background:linear-gradient(180deg,#221b14,#1a140e);border:1px solid #3c2f21;border-radius:22px;padding:32px 30px 26px;box-shadow:0 40px 80px -30px #000;text-align:center;animation:rise .4s cubic-bezier(.2,.8,.2,1)}
@@ -50,7 +49,6 @@ button{font-family:inherit}
 .gate-btn:hover{background:#ffb461}
 .gate-btn:disabled{opacity:.6;cursor:default}
 .gate-err{min-height:18px;margin:12px 0 0;font-size:12px;color:#e0907a;text-align:center}
-
 /* ---------- header ---------- */
 .top{max-width:1320px;margin:0 auto;padding:26px 28px 8px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
 .brand{display:flex;gap:14px;align-items:center}
@@ -59,11 +57,9 @@ button{font-family:inherit}
 .top-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .btn-top{background:transparent;border:1px solid #3a2e21;color:var(--muted);font-size:11.5px;padding:7px 13px;border-radius:999px;cursor:pointer;transition:.18s}
 .btn-top:hover{color:var(--ink);border-color:#5a452e}
-
 /* ---------- layout ---------- */
 .layout{max-width:1320px;margin:0 auto;padding:22px 28px 64px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:36px;align-items:start}
 @media (max-width:980px){.layout{grid-template-columns:1fr;gap:26px}}
-
 /* ---------- side ---------- */
 .side{position:sticky;top:22px}
 @media (max-width:980px){.side{position:static}}
@@ -78,7 +74,6 @@ button{font-family:inherit}
 .tg-btn:hover{background:#ffb461}
 .tg-status{margin-top:16px;text-align:center;font-size:12px;color:var(--sage);border:1px dashed #3a4d3d;border-radius:11px;padding:10px 12px}
 .tg-status.off{color:var(--faint);border-color:#3a2e21}
-
 /* ---------- shelf ---------- */
 .shelf-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 .col-title{margin:0;font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:.02em}
@@ -89,13 +84,11 @@ button{font-family:inherit}
 .tab .cnt{font-family:var(--mono);font-size:10px;background:#2a2219;padding:1px 6px;border-radius:999px;color:var(--muted)}
 .tab.active{background:var(--ink);color:#1a140d}
 .tab.active .cnt{background:#dccdaf;color:#3b2c18}
-
 .shelf{min-height:300px;padding:0 2px}
 .shelf-row{margin-bottom:30px}
 .cards{display:grid;gap:18px;align-items:end;margin-bottom:5px}
 .plank{height:9px;border-radius:3px;margin:0 -14px;background:linear-gradient(180deg,#7c5531 0,#4a3018 45%,#291a0c 100%);box-shadow:0 2px 0 #0c0704, 0 16px 22px -12px #000d;position:relative}
 .plank::before{content:"";position:absolute;left:10px;right:10px;top:1px;height:1px;background:#a97a48;opacity:.5}
-
 .card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;background:linear-gradient(180deg,#231c15,#1b1510);border:1px solid #3a2d20;border-radius:14px 14px 6px 6px;padding:9px;cursor:pointer;position:relative;text-align:left;transition:transform .26s cubic-bezier(.2,.7,.2,1), box-shadow .26s, border-color .26s;animation:cardIn .5s cubic-bezier(.2,.7,.2,1) backwards}
 .card:hover{transform:translateY(-6px);border-color:#5c4628;box-shadow:0 22px 28px -16px #000}
 .card:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
@@ -111,13 +104,11 @@ button{font-family:inherit}
 .c-rating{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.03em}
 .c-price{font-family:var(--serif);font-size:13px;color:var(--ink);white-space:nowrap}
 .c-src,.c-type{font-family:var(--mono);font-size:8px;letter-spacing:.05em;color:var(--faint);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-
 .slot{all:unset;box-sizing:border-box;aspect-ratio:2/3;border:1.5px dashed #4a3a28;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--faint);text-align:center;padding:16px;background:#1a140e66;cursor:pointer;transition:.2s}
 .slot:hover{border-color:#7a5a33;color:var(--muted);background:#20180f88}
 .slot:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 .slot .plus{width:38px;height:38px;border-radius:50%;border:1px solid #4a3a28;display:grid;place-items:center;font-size:20px;color:var(--amber);font-family:var(--serif);flex:none}
 .slot span:last-child{font-size:11.5px;line-height:1.45;max-width:150px}
-
 /* ---------- modal ---------- */
 .overlay{position:fixed;inset:0;z-index:50;background:#070503e6;backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:24px;animation:fade .2s ease}
 @keyframes fade{from{opacity:0}}
@@ -154,7 +145,6 @@ button{font-family:inherit}
 .btn.ghost:hover{color:var(--ink);border-color:#5a452e}
 .btn.danger{color:#f0b3a3;border-color:#5a2e24;background:#2a1612}
 .btn.danger:hover{background:#3a1d17;border-color:#7d4132}
-
 /* ---------- shelves manager / edit / admin ---------- */
 .sheet.mgr-sheet{display:block;max-width:540px}
 .sheet.edit-sheet{display:block;max-width:560px}
@@ -173,14 +163,12 @@ button{font-family:inherit}
 .mgr-add{display:flex;gap:8px;margin-top:16px;padding-top:14px;border-top:1px dashed #32271b}
 .mgr-add input{flex:1;min-width:0;background:#14100c;border:1px solid #3a2e21;border-radius:10px;color:var(--ink);font-size:13px;padding:10px 11px;outline:none}
 .mgr-add input:focus{border-color:var(--amber)}
-
 .edit-form label{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);margin-bottom:12px}
 .edit-form input,.edit-form textarea,.edit-form select{display:block;width:100%;margin-top:6px;background:#14100c;border:1px solid #3a2e21;border-radius:10px;color:var(--ink);font-family:var(--sans);font-size:13px;padding:10px 11px;outline:none;resize:vertical}
 .edit-form input:focus,.edit-form textarea:focus,.edit-form select:focus{border-color:var(--amber)}
 .edit-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:520px){.edit-row{grid-template-columns:1fr}}
 .edit-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:6px}
-
 .adm-h{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin:20px 0 9px;font-weight:400}
 .adm-list{max-height:280px;overflow-y:auto;border:1px solid #32271b;border-radius:12px;padding:8px 10px}
 .adm-user{padding:8px 2px;border-bottom:1px dashed #2c2319;font-size:13px}
@@ -190,10 +178,8 @@ button{font-family:inherit}
 .adm-log{font-size:11.5px;line-height:1.5;padding:5px 2px;border-bottom:1px dashed #2c2319;color:#d6cab5}
 .adm-log:last-child{border-bottom:0}
 .adm-time{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-right:4px}
-
 .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--amber);color:#1c1207;font-size:13px;padding:10px 18px;border-radius:999px;box-shadow:0 16px 30px -12px #000;transition:.3s;z-index:60}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
   html{scroll-behavior:auto}
@@ -201,7 +187,6 @@ button{font-family:inherit}
 </style>
 </head>
 <body>
-
 <div class="gate" id="gate">
   <div class="gate-card">
     <svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true">
@@ -234,7 +219,6 @@ button{font-family:inherit}
     <p class="gate-err" id="gateErr" role="alert"></p>
   </div>
 </div>
-
 <div id="app" hidden>
   <header class="top">
     <div class="brand">
@@ -253,7 +237,6 @@ button{font-family:inherit}
       <button class="btn-top" id="logoutBtn" type="button">Выйти</button>
     </div>
   </header>
-
   <main class="layout">
     <aside class="side" id="side">
       <div class="how">
@@ -269,7 +252,6 @@ button{font-family:inherit}
         <div id="tgBox"></div>
       </div>
     </aside>
-
     <section aria-label="Полки">
       <div class="shelf-top">
         <div>
@@ -282,16 +264,13 @@ button{font-family:inherit}
     </section>
   </main>
 </div>
-
 <div class="overlay" id="overlay" hidden>
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Карточка"></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
 <script>
 (function(){
   'use strict';
-
   var KIND = { movie: 'Фильм', series: 'Сериал', game: 'Игра', product: 'Товар', video: 'Видео' };
   var ACTIONS = {
     register: 'Регистрация', login: 'Вход', login_failed: 'Неудачный вход', logout: 'Выход',
@@ -299,7 +278,6 @@ button{font-family:inherit}
     item_deleted: 'Карточка удалена', shelf_added: 'Полка создана', shelf_renamed: 'Полка переименована',
     shelf_deleted: 'Полка удалена', bot_linked: 'Telegram привязан'
   };
-
   var state = {
     user: null, items: [], shelves: [], filter: 'all',
     cfg: { bot_username: '' }, pollTimer: null, lastJson: null
@@ -308,7 +286,6 @@ button{font-family:inherit}
   var managerOpen = false;
   var lastFocus = null;
   var toastTimer = null;
-
   var $ = function(s, r){ return (r || document).querySelector(s); };
   var $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var gate = $('#gate');
@@ -318,18 +295,15 @@ button{font-family:inherit}
   var shelfEl = $('#shelf');
   var tabsEl = $('#tabs');
   var toastEl = $('#toast');
-
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
       return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
     });
   }
-
   function safeUrl(u){
     var s = String(u == null ? '' : u).trim();
     return /^https?:\/\//i.test(s) ? s : '';
   }
-
   function watchLinksForTitle(title){
     var q = String(title || '').trim();
     if(!q) return [];
@@ -343,11 +317,18 @@ button{font-family:inherit}
       { label: 'ZONA', url: 'https://zona.plus/search/' + enc }
     ];
   }
-
+  function videoWatchLinks(it){
+    var raw = Array.isArray(it.watch_links) ? it.watch_links : [];
+    var yt = raw.filter(function(l){
+      return l && safeUrl(l.url) && /youtube/i.test(String(l.label || l.url));
+    });
+    if(yt.length) return yt;
+    var src = safeUrl(it.source_url);
+    return src ? [{ label: 'YouTube', url: src }] : [];
+  }
   function isTmdbUrl(u){
     return /(?:^|\.)(?:themoviedb\.org|tmdb\.org)(?:\/|$)/i.test(u);
   }
-
   function api(path, opts){
     opts = opts || {};
     return fetch(path, opts).then(function(r){
@@ -366,7 +347,6 @@ button{font-family:inherit}
       return ct.indexOf('json') >= 0 ? r.json() : r.text();
     });
   }
-
   /* ---------- вход / регистрация ---------- */
   function showGate(msg){
     appEl.hidden = true;
@@ -379,7 +359,6 @@ button{font-family:inherit}
     appEl.hidden = false;
   }
   function gateError(msg){ $('#gateErr').textContent = msg || ''; }
-
   $$('.auth-tab').forEach(function(btn){
     btn.addEventListener('click', function(){
       $$('.auth-tab').forEach(function(b){ b.classList.toggle('active', b === btn); });
@@ -389,7 +368,6 @@ button{font-family:inherit}
       gateError('');
     });
   });
-
   $('#loginForm').addEventListener('submit', async function(e){
     e.preventDefault();
     var u = $('#loginUser').value.trim();
@@ -413,7 +391,6 @@ button{font-family:inherit}
       gateError(err.message || 'Не получилось войти');
     }
   });
-
   $('#regForm').addEventListener('submit', async function(e){
     e.preventDefault();
     var u = $('#regUser').value.trim();
@@ -440,14 +417,12 @@ button{font-family:inherit}
       gateError(err.message || 'Не получилось зарегистрироваться');
     }
   });
-
   function applyUserUI(){
     var u = state.user;
     var adminBtn = $('#adminBtn');
     if(adminBtn) adminBtn.hidden = !(u && u.is_admin);
     renderTgBox();
   }
-
   function renderTgBox(){
     var box = $('#tgBox');
     if(!box) return;
@@ -462,7 +437,6 @@ button{font-family:inherit}
       box.innerHTML = '<div class="tg-status off">Бот пока не запущен</div>';
     }
   }
-
   async function connectTelegram(){
     var w = window.open('', '_blank');
     try {
@@ -474,7 +448,6 @@ button{font-family:inherit}
       toast(err.message || 'Не получилось');
     }
   }
-
   /* ---------- данные ---------- */
   async function loadMe(){
     var d = await api('/api/me');
@@ -482,7 +455,6 @@ button{font-family:inherit}
     state.cfg.bot_username = d.bot_username || '';
     applyUserUI();
   }
-
   async function fetchData(){
     var res = await Promise.all([api('/api/items'), api('/api/shelves')]);
     state.items = res[0].items || [];
@@ -492,7 +464,6 @@ button{font-family:inherit}
       state.filter = 'all';
     }
   }
-
   function renderTabs(){
     var data = [{ id: 'all', name: 'Все' }].concat(state.shelves.map(function(s){
       return { id: s.id, name: s.name };
@@ -512,7 +483,6 @@ button{font-family:inherit}
       tabsEl.appendChild(b);
     });
   }
-
   function cardHTML(it, i, animate){
     var foot = it.price
       ? '<span class="c-price">' + esc(it.price) + '</span>'
@@ -531,16 +501,14 @@ button{font-family:inherit}
       '<span class="c-foot">' + foot + '<span class="c-type">' + esc(it.shelf_name || '') + '</span></span>' +
     '</button>';
   }
-
   function slotHTML(){
     return '<button class="slot" type="button" id="slotBtn">' +
       '<span class="plus">+</span>' +
       '<span>Пришлите боту скриншот — карточка появится здесь</span>' +
     '</button>';
   }
-
   function wireImages(root){
-    $$('img[data-fallback]', root).forEach(function(im){
+    $('img[data-fallback]', root).forEach(function(im){
       if(im.getAttribute('data-bound')) return;
       im.setAttribute('data-bound', '1');
       im.addEventListener('error', function(){
@@ -556,7 +524,6 @@ button{font-family:inherit}
       });
     });
   }
-
   function renderShelf(animate){
     var items = state.items.filter(function(it){
       return state.filter === 'all' || it.shelf_id === state.filter;
@@ -583,12 +550,10 @@ button{font-family:inherit}
     }
     wireImages(shelfEl);
   }
-
   function renderAll(){
     renderTabs();
     renderShelf(false);
   }
-
   /* ---------- обновление ---------- */
   async function refresh(){
     if(!state.user) return;
@@ -626,7 +591,6 @@ button{font-family:inherit}
       }
     }
   }
-
   function startPolling(){
     stopPolling();
     state.pollTimer = setInterval(function(){
@@ -636,7 +600,6 @@ button{font-family:inherit}
   function stopPolling(){
     if(state.pollTimer){ clearInterval(state.pollTimer); state.pollTimer = null; }
   }
-
   /* ---------- карточка ---------- */
   function linkChips(list){
     return (list || []).map(function(l){
@@ -645,7 +608,6 @@ button{font-family:inherit}
       return '<a class="buy-chip" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(l.label || 'Ссылка') + ' ↗</a>';
     }).join('');
   }
-
   function openModal(id){
     var it = state.items.filter(function(x){ return x.id === id; })[0];
     if(!it) return;
@@ -653,22 +615,19 @@ button{font-family:inherit}
     managerOpen = false;
     lastFocus = document.activeElement;
     sheet.className = 'sheet';
-
     var factsList = (it.facts || []).slice();
     if(it.price) factsList.unshift(['Цена', it.price]);
     var facts = factsList.map(function(p){
       return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>';
     }).join('');
-
-    var isVideoMedia = (it.kind === 'movie' || it.kind === 'series' || it.kind === 'video');
-    var rawWatch = isVideoMedia
+    var isCatalogMedia = (it.kind === 'movie' || it.kind === 'series');
+    var rawWatch = isCatalogMedia
       ? watchLinksForTitle(it.title)
-      : (it.watch_links || []);
+      : (it.kind === 'video' ? videoWatchLinks(it) : (it.watch_links || []));
     var watchHtml = linkChips(rawWatch);
     var buyHtml = linkChips(it.buy_links);
     var watchBlock = watchHtml ? '<div class="buy-links"><span class="lbl">Смотреть</span>' + watchHtml + '</div>' : '';
     var buyBlock = buyHtml ? '<div class="buy-links"><span class="lbl">Купить</span>' + buyHtml + '</div>' : '';
-
     var shelfBox = '';
     if(state.shelves.length){
       var opts = '';
@@ -679,16 +638,14 @@ button{font-family:inherit}
       shelfBox = '<div class="ov-shelf"><label class="kicker" for="ovShelf">Полка</label>' +
         '<select id="ovShelf" class="shelf-select">' + opts + '</select></div>';
     }
-
     var safeSrc = safeUrl(it.source_url);
-    var sourceBtn = (safeSrc && !isVideoMedia && !isTmdbUrl(safeSrc))
+    var sourceBtn = (safeSrc && !isCatalogMedia && it.kind !== 'video' && !isTmdbUrl(safeSrc))
       ? '<a class="btn ghost" href="' + esc(safeSrc) + '" target="_blank" rel="noopener noreferrer">Источник ↗</a>'
       : '';
     var label = (it.title || '?').charAt(0).toUpperCase();
     var shot = it.has_shot
       ? '<div class="ov-shot-label">ваш скриншот</div><div class="ov-shot"><img src="/api/shot/' + it.id + '" alt="Ваш скриншот" loading="lazy" referrerpolicy="no-referrer"></div>'
       : '';
-
     sheet.setAttribute('aria-label', 'Карточка: ' + it.title);
     sheet.innerHTML =
       '<button class="ov-close" type="button" id="ovClose" aria-label="Закрыть">✕</button>' +
@@ -717,7 +674,6 @@ button{font-family:inherit}
     wireImages(sheet);
     try { $('#ovClose').focus(); } catch(e){}
   }
-
   function closeModal(skipFocus){
     if(overlay.hidden) return;
     overlay.hidden = true;
@@ -730,7 +686,6 @@ button{font-family:inherit}
     }
     lastFocus = null;
   }
-
   /* ---------- редактирование карточки ---------- */
   function openEdit(id){
     var it = state.items.filter(function(x){ return x.id === id; })[0];
@@ -768,7 +723,6 @@ button{font-family:inherit}
     document.body.style.overflow = 'hidden';
     try { $('#edTitle').focus(); } catch(e){}
   }
-
   async function saveEdit(){
     var it = state.items.filter(function(x){ return x.id === modalId; })[0];
     if(!it) return;
@@ -792,7 +746,6 @@ button{font-family:inherit}
       toast(err.message || 'Не получилось сохранить');
     }
   }
-
   async function removeItem(id){
     try {
       await api('/api/items/' + id, { method: 'DELETE' });
@@ -803,7 +756,6 @@ button{font-family:inherit}
       toast('Не получилось удалить');
     }
   }
-
   async function moveItem(id, shelfId){
     try {
       await api('/api/items/' + id, {
@@ -819,7 +771,6 @@ button{font-family:inherit}
       toast('Не получилось перенести');
     }
   }
-
   /* ---------- управление полками ---------- */
   function openManager(){
     managerOpen = true;
@@ -846,7 +797,6 @@ button{font-family:inherit}
     document.body.style.overflow = 'hidden';
     try { $('#ovClose').focus(); } catch(e){}
   }
-
   async function saveShelf(id, value){
     var name = (value || '').trim();
     if(!name){ toast('Введите название'); return; }
@@ -862,7 +812,6 @@ button{font-family:inherit}
       toast(err.message || 'Не получилось переименовать');
     }
   }
-
   async function deleteShelf(id){
     var s = state.shelves.filter(function(x){ return x.id === id; })[0];
     if(!s) return;
@@ -876,7 +825,6 @@ button{font-family:inherit}
       toast('Не получилось удалить');
     }
   }
-
   /* ---------- админ ---------- */
   function fmtDate(s){
     if(!s) return '—';
@@ -886,7 +834,6 @@ button{font-family:inherit}
       });
     } catch(e){ return s; }
   }
-
   async function openAdmin(){
     managerOpen = false;
     modalId = null;
@@ -929,13 +876,11 @@ button{font-family:inherit}
       if(uEl2) uEl2.innerHTML = '<div class="adm-meta">' + esc(err.message || 'Ошибка загрузки') + '</div>';
     }
   }
-
   function openBot(){
     var u = state.cfg.bot_username;
     if(u) window.open('https://t.me/' + encodeURIComponent(u), '_blank', 'noopener');
     else toast('Ссылка на бота не настроена');
   }
-
   /* ---------- события ---------- */
   $('#logoutBtn').addEventListener('click', async function(){
     stopPolling();
@@ -949,19 +894,15 @@ button{font-family:inherit}
     applyUserUI();
     showGate('');
   });
-
   $('#refreshBtn').addEventListener('click', async function(){
     await refresh();
     toast('Обновлено');
   });
-
   $('#shelvesBtn').addEventListener('click', function(){ openManager(); });
   $('#adminBtn').addEventListener('click', function(){ openAdmin(); });
-
   $('#side').addEventListener('click', function(e){
     if(e.target.closest('#tgLinkBtn')) connectTelegram();
   });
-
   tabsEl.addEventListener('click', function(e){
     var tab = e.target.closest('.tab');
     if(!tab) return;
@@ -969,17 +910,14 @@ button{font-family:inherit}
     renderTabs();
     renderShelf(true);
   });
-
   shelfEl.addEventListener('click', function(e){
     var card = e.target.closest('.card');
     if(card){ openModal(parseInt(card.dataset.id, 10)); return; }
     if(e.target.closest('#slotBtn')) openBot();
   });
-
   overlay.addEventListener('click', function(e){
     if(e.target === overlay) closeModal();
   });
-
   sheet.addEventListener('click', function(e){
     if(e.target.closest('#ovClose') || e.target.closest('#ovClose2')){ closeModal(); return; }
     if(e.target.closest('#edCancel')){
@@ -998,7 +936,6 @@ button{font-family:inherit}
     if(e.target.closest('#ovEdit') && modalId != null){ openEdit(modalId); return; }
     if(e.target.closest('#ovRemove') && modalId != null){ removeItem(modalId); return; }
   });
-
   sheet.addEventListener('change', function(e){
     if(managerOpen) return;
     if(e.target && e.target.id === 'ovShelf' && modalId != null){
@@ -1006,7 +943,6 @@ button{font-family:inherit}
       if(!isNaN(v)) moveItem(modalId, v);
     }
   });
-
   sheet.addEventListener('submit', async function(e){
     if(!e.target) return;
     if(e.target.id === 'mgrAdd'){
@@ -1030,28 +966,23 @@ button{font-family:inherit}
       await saveEdit();
     }
   });
-
   document.addEventListener('keydown', function(e){
     if(e.key === 'Escape') closeModal();
   });
-
   document.addEventListener('visibilitychange', function(){
     if(document.visibilityState === 'visible' && state.user && overlay.hidden) refresh();
   });
-
   var resizeTimer = null;
   window.addEventListener('resize', function(){
     if(resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function(){ if(state.user) renderShelf(false); }, 150);
   });
-
   function toast(text){
     toastEl.textContent = text;
     toastEl.classList.add('show');
     if(toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2200);
   }
-
   /* ---------- старт ---------- */
   (async function init(){
     try {
