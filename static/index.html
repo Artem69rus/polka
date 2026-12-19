@@ -330,6 +330,20 @@ button{font-family:inherit}
     return /^https?:\/\//i.test(s) ? s : '';
   }
 
+  function fallbackWatchLinks(title){
+    var q = String(title || '').trim();
+    if(!q) return [];
+    var enc = encodeURIComponent(q);
+    return [
+      { label: 'Кинопоиск', url: 'https://www.kinopoisk.ru/index.php?kp_query=' + enc },
+      { label: 'VK Видео', url: 'https://vkvideo.ru/?q=' + enc },
+      { label: 'Okko', url: 'https://okko.tv/search?query=' + enc },
+      { label: 'Wink', url: 'https://wink.ru/search?query=' + enc },
+      { label: 'Иви', url: 'https://www.ivi.ru/search/?q=' + enc },
+      { label: 'ZONA', url: 'https://zona.plus/search/' + enc }
+    ];
+  }
+
   function api(path, opts){
     opts = opts || {};
     return fetch(path, opts).then(function(r){
@@ -642,7 +656,10 @@ button{font-family:inherit}
       return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>';
     }).join('');
 
-    var watchHtml = linkChips(it.watch_links);
+    var rawWatch = (it.watch_links && it.watch_links.length)
+      ? it.watch_links
+      : ((it.kind === 'movie' || it.kind === 'series') ? fallbackWatchLinks(it.title) : []);
+    var watchHtml = linkChips(rawWatch);
     var buyHtml = linkChips(it.buy_links);
     var watchBlock = watchHtml ? '<div class="buy-links"><span class="lbl">Смотреть</span>' + watchHtml + '</div>' : '';
     var buyBlock = buyHtml ? '<div class="buy-links"><span class="lbl">Купить</span>' + buyHtml + '</div>' : '';
@@ -659,6 +676,9 @@ button{font-family:inherit}
     }
 
     var safeSrc = safeUrl(it.source_url);
+    if(!safeSrc && (it.kind === 'movie' || it.kind === 'series') && it.title){
+      safeSrc = 'https://www.themoviedb.org/search?query=' + encodeURIComponent(it.title);
+    }
     var sourceBtn = safeSrc
       ? '<a class="btn ghost" href="' + esc(safeSrc) + '" target="_blank" rel="noopener noreferrer">Источник ↗</a>'
       : '';
