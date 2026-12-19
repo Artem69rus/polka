@@ -793,6 +793,21 @@ GENRE_ONLY_WORDS = {
     'shorts', 'ova', 'ona', 'покупка', 'купить', 'посмотреть',
 }
 
+_PROMPT_PREFIX_RE = re.compile(
+    r'^(?:(?:фильм\s+или\s+сериал|товар)\s*\.\s*)?(?:подсказка|уточнение)\s+пользователя\s*:\s*',
+    re.I,
+)
+
+
+def _strip_prompt_prefixes(text):
+    t = (text or '').strip()
+    while True:
+        nt = _PROMPT_PREFIX_RE.sub('', t).strip()
+        if nt == t:
+            break
+        t = nt
+    return t
+
 
 def _is_genre_only_query(query):
     words = [w.lower().replace('ё', 'е') for w in re.findall(r'[A-Za-zА-Яа-яЁё0-9]+', query or '')]
@@ -822,7 +837,7 @@ def _title_matches(expected, candidate):
 
 
 def parse_caption(caption):
-    raw = (caption or '').strip()
+    raw = _strip_prompt_prefixes(caption or '')
     low = raw.lower().replace('ё', 'е')
     shelf = None
     kind = None
@@ -1033,7 +1048,7 @@ async def recognize_youtube_url(url, hint_title=''):
             except Exception:  # noqa: B902
                 continue
 
-    clean_hint = re.sub(r'\s+', ' ', (hint_title or '')).strip()[:140]
+    clean_hint = re.sub(r'\s+', ' ', _strip_prompt_prefixes(hint_title or '')).strip()[:140]
     final_title = (clean_hint or title or ('YouTube Shorts' if is_short else 'YouTube видео'))[:120]
     if clean_hint and title and clean_hint.lower() != title.lower():
         description = f'Оригинал: {title}. ' + description if description else f'Оригинал: {title}'
@@ -1055,13 +1070,13 @@ async def recognize_youtube_url(url, hint_title=''):
         'shot': cover,
         'fallback': fallback,
         'source_label': 'YouTube',
-        'source_url': url,
+        'source_url': canonical_url,
         'facts': facts,
         'conf': 92 if (title or cover) else 65,
         'rating': None,
         'price': None,
         'buy_links': [],
-        'watch_links': [{'label': 'YouTube', 'url': url}],
+        'watch_links': [{'label': 'YouTube', 'url': canonical_url}],
         'query': final_title,
     })
     return out
@@ -1179,7 +1194,7 @@ async def recognize_marketplace_url(url, hint_title=''):
         except Exception as e:  # noqa: B902
             log.info('market url fetch failed: %s', e)
 
-        clean_hint = _clean_market_title(hint_title, source_label) if hint_title else ''
+        clean_hint = _clean_market_title(_strip_prompt_prefixes(hint_title), source_label) if hint_title else ''
         if clean_hint and (not title or title.startswith('Товар ·')):
             title = clean_hint
         if not title:
@@ -1282,6 +1297,7 @@ def _strip_json(text):
 async def ai_recognize(image_bytes, caption):
     if not GEMINI_API_KEY:
         return None
+    clean_cap = _strip_prompt_prefixes(caption or '')
     try:
         im = load_image(image_bytes)
         im.thumbnail((1280, 1280), LANCZOS)
@@ -1300,7 +1316,7 @@ async def ai_recognize(image_bytes, caption):
         '"description":"1–2 предложения о фильме/сериале/игре или о товаре","confidence":0-100}\n'
         'Правила: kind=movie — фильм, kind=series — сериал, kind=game — видеоигра (для игр только покупка, без «смотреть»), kind=product — товар.\n'
         'Важно: игнорируй комментарии, ники (@...) и подписи зрителей под видео; если подпись — только жанр/категория, бери название строго со скриншота.\n'
-        'Подпись пользователя: ' + (caption or '(пусто)')
+        'Подпись пользователя: ' + (clean_cap or '(пусто)')
     )
     url = f'[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){GEMINI_MODEL}:generateContent'
     payload = {
@@ -1329,8 +1345,8 @@ async def ai_recognize(image_bytes, caption):
             conf = 0
         return {
             'kind': kind,
-            'title': str(obj.get('title') or '')[:200],
-            'query': str(obj.get('query') or '')[:200],
+            'title': _strip_prompt_prefixes(str(obj.get('title') or ''))[:200],
+            'query': _strip_prompt_prefixes(str(obj.get('query') or ''))[:200],
             'description': str(obj.get('description') or '')[:1000],
             'confidence': max(0, min(100, conf)),
         }
@@ -1566,10 +1582,30 @@ DEFAULT_RESULT = {
 }
 
 
+def _ai_media_result(kind, title, description, conf):
+    clean_title = (_strip_prompt_prefixes(title) or 'Без названия')[:120]
+    return {
+        'kind': kind,
+        'title': clean_title,
+        'subtitle': 'определено ИИ',
+        'overview': (description or '').strip(),
+        'poster_url': None,
+        'cover': None,
+        'source_label': 'ИИ',
+        'source_url': None,
+        'facts': [['Источник', 'ИИ']],
+        'conf': int(max(65, min(95, conf or 80))),
+        'rating': None,
+        'price': None,
+        'buy_links': [],
+        'watch_links': build_watch_links(clean_title),
+    }
+
+
 def _minimal_result(kind, title, description, conf):
     return {
         'kind': kind,
-        'title': (title or ('Товар' if kind == 'product' else 'Без названия'))[:120],
+        'title': (_strip_prompt_prefixes(title) or ('Товар' if kind == 'product' else 'Без названия'))[:120],
         'subtitle': '',
         'overview': description or '',
         'poster_url': None,
@@ -1595,23 +1631,24 @@ async def recognize_image(data, caption):
     fb_img.save(fb_buf, 'JPEG', quality=82, optimize=True)
     fallback = fb_buf.getvalue()
 
-    parsed = parse_caption(caption or '')
+    clean_caption = _strip_prompt_prefixes(caption or '')
+    parsed = parse_caption(clean_caption)
     ocr_text = best_ocr_query(lines, im.width, im.height)
     caption_query = '' if _is_genre_only_query(parsed['query']) else parsed['query']
     safe_ocr = '' if _looks_like_comment_noise(ocr_text) else ocr_text
 
-    ai = await ai_recognize(data, caption)
+    ai = await ai_recognize(data, clean_caption)
     ai_kind = (ai.get('kind') if ai else None) or None
-    ai_title = ((ai.get('title') if ai else '') or '').strip()
-    ai_query = ((ai.get('query') if ai else '') or '').strip()
+    ai_title = _strip_prompt_prefixes((ai.get('title') if ai else '') or '')
+    ai_query = _strip_prompt_prefixes((ai.get('query') if ai else '') or '')
+    ai_desc = ((ai.get('description') if ai else '') or '').strip()
     if _is_genre_only_query(ai_title):
         ai_title = ''
     if _is_genre_only_query(ai_query):
         ai_query = ''
 
-    hint_override = (caption or '').strip()
-    if hint_override and not _is_genre_only_query(hint_override):
-        parsed_hint = parse_caption(hint_override)
+    if clean_caption and not _is_genre_only_query(clean_caption):
+        parsed_hint = parse_caption(clean_caption)
         if parsed_hint['query'] and not ai_title:
             ai_title = parsed_hint['query']
 
@@ -1626,20 +1663,19 @@ async def recognize_image(data, caption):
                 candidate = await tmdb_search(http, primary_query, ai_kind)
                 if candidate and _title_matches(ai_title or safe_ocr, candidate.get('title')):
                     result = candidate
-            if not result:
-                result = _minimal_result(
+            if not result and (ai_title or ai_desc or primary_query):
+                result = _ai_media_result(
                     ai_kind,
-                    ai_title or safe_ocr or caption_query or 'Без названия',
-                    (ai.get('description') if ai else '') or '',
-                    (ai.get('confidence') if ai else 0) or 50,
+                    ai_title or primary_query,
+                    ai_desc,
+                    (ai.get('confidence') if ai else 0) or 80,
                 )
-                result['watch_links'] = build_watch_links(result['title'])
         elif ai_kind == 'game':
             if primary_query:
                 result = await game_search(http, primary_query)
             if not result:
                 title_game = (ai_title or safe_ocr or caption_query or 'Игра')[:120]
-                result = _minimal_result('game', title_game, (ai.get('description') if ai else '') or '', 50)
+                result = _minimal_result('game', title_game, ai_desc, 50)
                 result['buy_links'] = build_game_buy_links(title_game)
         elif ai_kind == 'product':
             if primary_query:
@@ -1648,7 +1684,7 @@ async def recognize_image(data, caption):
                 result = _minimal_result(
                     'product',
                     ai_title or safe_ocr or caption_query or 'Товар',
-                    (ai.get('description') if ai else '') or '',
+                    ai_desc,
                     50,
                 )
             elif ai_title:
@@ -1671,16 +1707,19 @@ async def recognize_image(data, caption):
             if not result:
                 kind = kind_pref if kind_pref in ('movie', 'series', 'game', 'product') else ('product' if parsed['shelf'] == 'buy' else 'movie')
                 fallback_title = ai_title or safe_ocr or caption_query or 'Без названия'
-                result = _minimal_result(kind, fallback_title, (ai.get('description') if ai else '') or '', 40)
-                result['subtitle'] = 'в сети не нашлось — оставлю ваш скриншот'
+                if kind in ('movie', 'series') and ai_desc:
+                    result = _ai_media_result(kind, fallback_title, ai_desc, (ai.get('confidence') if ai else 0) or 70)
+                else:
+                    result = _minimal_result(kind, fallback_title, ai_desc, 40)
+                    result['subtitle'] = 'в сети не нашлось — оставлю ваш скриншот'
 
     out = dict(DEFAULT_RESULT)
     out.update(result)
-    if ai and ai.get('description') and not out.get('overview'):
-        out['overview'] = ai['description']
+    if ai_desc and not out.get('overview'):
+        out['overview'] = ai_desc
 
     if out.get('kind') == 'product' and query:
-        if _is_genre_only_query(caption or '') or re.search(r'(аниме|anime|фильм|кино|сериал|синкай)', ((caption or '') + ' ' + query).lower()):
+        if _is_genre_only_query(clean_caption) or re.search(r'(аниме|anime|фильм|кино|сериал|синкай)', (clean_caption + ' ' + query).lower()):
             out['kind'] = 'movie'
             out['buy_links'] = []
             out['watch_links'] = build_watch_links(out.get('title') or query)
