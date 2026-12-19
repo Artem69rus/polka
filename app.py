@@ -19,7 +19,6 @@ from difflib import SequenceMatcher
 from urllib.parse import parse_qsl, quote_plus, urlencode, urljoin, urlparse, urlunparse
 
 import httpx
-
 try:
     import asyncpg
 except ImportError:  # pragma: no cover
@@ -29,7 +28,6 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 import pytesseract
 
@@ -57,10 +55,8 @@ COOKIE_SECURE = bool(env('RENDER_EXTERNAL_URL')) or env('COOKIE_SECURE') == '1'
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, 'static')
-
 TMDB_BASE = 'https://api.themoviedb.org/3'
 TMDB_IMG = 'https://image.tmdb.org/t/p/w500'
-
 SESSION_COOKIE = 'polka_session'
 SESSION_DAYS = 30
 
@@ -198,7 +194,6 @@ async def db_connect():
         await con.execute(SCHEMA_SQL)
         for stmt in _MIGRATIONS:
             await con.execute(stmt)
-
         admin = await con.fetchrow('select id from users where is_admin order by id limit 1')
         if not admin:
             first_password = SITE_PASSWORD or 'admin'
@@ -209,17 +204,14 @@ async def db_connect():
             log.info('Создан администратор «%s»', ADMIN_USERNAME)
         else:
             admin_id = admin['id']
-
         await con.execute('update shelves set user_id=$1 where user_id is null', admin_id)
         await con.execute('update items set user_id=$1 where user_id is null', admin_id)
-
         cnt = await con.fetchval('select count(*) from shelves where user_id=$1', admin_id)
         if not cnt:
             await con.execute(
                 "insert into shelves(user_id, name, position) values ($1, 'Посмотреть', 0), ($1, 'Купить', 1)",
                 admin_id,
             )
-
         if OWNER_CHAT_ID:
             try:
                 owner_chat = int(OWNER_CHAT_ID)
@@ -231,7 +223,6 @@ async def db_connect():
                     )
             except Exception:  # noqa: B902
                 pass
-
         await con.execute('delete from sessions where expires_at < now()')
     log.info('База данных готова')
 
@@ -789,7 +780,6 @@ STOPWORDS = {
     'кажется', 'похоже', 'из', 'с', 'под', 'раздел', 'закинь', 'скинь', 'плиз', 'будь',
     'добр', 'можно', 'давай', 'положи', 'положить', 'мой', 'мою',
 }
-
 GENRE_ONLY_WORDS = {
     'аниме', 'anime', 'дорама', 'dorama', 'мультфильм', 'мультик', 'мульт',
     'фильм', 'кино', 'сериал', 'сериалы', 'игра', 'игры', 'товар', 'товары',
@@ -797,7 +787,6 @@ GENRE_ONLY_WORDS = {
     'фэнтези', 'детектив', 'мелодрама', 'документалка', 'документальный',
     'shorts', 'ova', 'ona', 'покупка', 'купить', 'посмотреть',
 }
-
 _PROMPT_PREFIX_RE = re.compile(
     r'^(?:(?:фильм\s+или\s+сериал|товар)\s*\.\s*)?(?:подсказка|уточнение)\s+пользователя\s*:\s*',
     re.I,
@@ -983,7 +972,6 @@ async def recognize_youtube_url(url, hint_title=''):
     canonical_url = f'https://www.youtube.com/shorts/{vid}' if (is_short and vid) else (
         f'https://www.youtube.com/watch?v={vid}' if vid else url
     )
-
     title = ''
     author = ''
     description = ''
@@ -994,7 +982,6 @@ async def recognize_youtube_url(url, hint_title=''):
             f'https://i.ytimg.com/vi/{vid}/sddefault.jpg',
             f'https://i.ytimg.com/vi/{vid}/hqdefault.jpg',
         ]
-
     timeout = httpx.Timeout(12.0, connect=6.0)
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
         try:
@@ -1010,7 +997,6 @@ async def recognize_youtube_url(url, hint_title=''):
                     thumb_urls.insert(0, od['thumbnail_url'])
         except Exception as e:  # noqa: B902
             log.info('youtube oembed failed: %s', e)
-
         try:
             r = await http.get(
                 canonical_url,
@@ -1035,7 +1021,6 @@ async def recognize_youtube_url(url, hint_title=''):
                     thumb_urls.append(og_img)
         except Exception as e:  # noqa: B902
             log.info('youtube page fetch failed: %s', e)
-
         cover = None
         for tu in thumb_urls:
             if not tu or not str(tu).startswith('http'):
@@ -1052,17 +1037,14 @@ async def recognize_youtube_url(url, hint_title=''):
                         break
             except Exception:  # noqa: B902
                 continue
-
     clean_hint = re.sub(r'\s+', ' ', _strip_prompt_prefixes(hint_title or '')).strip()[:140]
     final_title = (clean_hint or title or ('YouTube Shorts' if is_short else 'YouTube видео'))[:120]
     if clean_hint and title and clean_hint.lower() != title.lower():
         description = f'Оригинал: {title}. ' + description if description else f'Оригинал: {title}'
-
     fmt_label = 'YouTube Shorts' if is_short else 'YouTube'
     facts = [['Источник', fmt_label]]
     if author:
         facts.append(['Канал', author[:100]])
-
     fallback = cover or make_text_fallback(final_title, subtitle=fmt_label)
     out = dict(DEFAULT_RESULT)
     out.update({
@@ -1110,40 +1092,91 @@ def _extract_meta(html_text, names):
 
 
 def _wb_basket_num(nm_id):
+    vol = nm_id // 100000
     ranges = (
-        (14399999, 1), (28799999, 2), (43199999, 3), (71999999, 4), (100799999, 5),
-        (106999999, 6), (111599999, 7), (116999999, 8), (131999999, 9), (160199999, 10),
-        (165999999, 11), (191999999, 12), (204599999, 13), (218999999, 14), (240599999, 15),
-        (262199999, 16), (283799999, 17), (305399999, 18), (326999999, 19), (348599999, 20),
-        (370199999, 21),
+        (143, 1), (287, 2), (431, 3), (719, 4), (1007, 5), (1061, 6), (1115, 7),
+        (1169, 8), (1313, 9), (1601, 10), (1655, 11), (1919, 12), (2045, 13),
+        (2189, 14), (2405, 15), (2621, 16), (2837, 17), (3053, 18), (3269, 19),
+        (3485, 20), (3701, 21), (3917, 22), (4133, 23), (4349, 24), (4565, 25),
+        (4877, 26), (5189, 27), (5501, 28), (5813, 29), (6125, 30),
     )
-    for limit, basket in ranges:
-        if nm_id <= limit:
+    for max_vol, basket in ranges:
+        if vol <= max_vol:
             return basket
-    return 22
+    return 31
 
 
-def _wb_image_candidates(*urls):
-    nm = None
+def _extract_wb_nm_id(*urls):
     for u in urls:
         m = re.search(r'/catalog/(\d+)/', u or '')
         if m:
-            nm = int(m.group(1))
-            break
+            return int(m.group(1))
+    return None
+
+
+def _wb_basket_hosts(nm_id):
+    b = _wb_basket_num(nm_id)
+    hosts = [f'basket-{b:02d}.wbbasket.ru']
+    for extra in (b + 1, b - 1, b + 2, b + 3):
+        if 1 <= extra <= 40:
+            h = f'basket-{extra:02d}.wbbasket.ru'
+            if h not in hosts:
+                hosts.append(h)
+    return hosts
+
+
+def _wb_image_candidates(*urls):
+    nm = _extract_wb_nm_id(*urls)
     if not nm:
         return []
     vol = nm // 100000
     part = nm // 1000
-    b = _wb_basket_num(nm)
-    hosts = [f'basket-{b:02d}.wbbasket.ru']
-    for extra in (b + 1, b - 1, b + 2, b + 3):
-        if 1 <= extra <= 35 and f'basket-{extra:02d}.wbbasket.ru' not in hosts:
-            hosts.append(f'basket-{extra:02d}.wbbasket.ru')
     out = []
-    for h in hosts:
+    for h in _wb_basket_hosts(nm):
         out.append(f'https://{h}/vol{vol}/part{part}/{nm}/images/big/1.webp')
         out.append(f'https://{h}/vol{vol}/part{part}/{nm}/images/big/1.jpg')
     return out
+
+
+async def _download_product_cover(http, img_url, referer=''):
+    if not img_url or not str(img_url).startswith('http'):
+        return None
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+    }
+    if referer:
+        headers['Referer'] = referer
+    try:
+        ir = await http.get(img_url, headers=headers, timeout=8)
+        if ir.status_code == 200 and 2500 <= len(ir.content) <= 8 * 1024 * 1024:
+            im = load_image(ir.content)
+            if min(im.size) >= 180:
+                im.thumbnail((900, 900), LANCZOS)
+                buf = io.BytesIO()
+                im.save(buf, 'JPEG', quality=85, optimize=True)
+                return buf.getvalue()
+    except Exception:  # noqa: B902
+        return None
+    return None
+
+
+async def _fetch_wb_card_json(http, nm_id):
+    vol = nm_id // 100000
+    part = nm_id // 1000
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept': 'application/json',
+    }
+    for h in _wb_basket_hosts(nm_id):
+        url = f'https://{h}/vol{vol}/part{part}/{nm_id}/info/ru/card.json'
+        try:
+            r = await http.get(url, headers=headers, timeout=6)
+            if r.status_code == 200:
+                return h, r.json()
+        except Exception:  # noqa: B902
+            continue
+    return None, None
 
 
 PRICE_RE = re.compile(
@@ -1170,8 +1203,9 @@ async def recognize_marketplace_url(url, hint_title=''):
     image_url = ''
     price = None
     resolved_url = url
-
+    cover = None
     timeout = httpx.Timeout(12.0, connect=6.0)
+
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
         try:
             r = await http.get(
@@ -1199,29 +1233,27 @@ async def recognize_marketplace_url(url, hint_title=''):
         except Exception as e:  # noqa: B902
             log.info('market url fetch failed: %s', e)
 
-        clean_hint = _clean_market_title(_strip_prompt_prefixes(hint_title), source_label) if hint_title else ''
-        if clean_hint and (not title or title.startswith('Товар ·')):
-            title = clean_hint
-        if not title:
-            title = f'Товар · {source_label}'
+        is_wb = source_label == 'Wildberries' or 'wildberries.ru' in resolved_url or 'wb.ru' in resolved_url
+        wb_nm_id = _extract_wb_nm_id(resolved_url, url) if is_wb else None
 
-        cover = None
-        if image_url and image_url.startswith('http'):
-            try:
-                ir = await http.get(
-                    image_url,
-                    headers={'User-Agent': 'Mozilla/5.0', 'Referer': resolved_url, 'Accept': 'image/*'},
-                    timeout=10,
-                )
-                if ir.status_code == 200 and 2500 <= len(ir.content) <= 8 * 1024 * 1024:
-                    im = load_image(ir.content)
-                    if min(im.size) >= 180:
-                        im.thumbnail((900, 900), LANCZOS)
-                        buf = io.BytesIO()
-                        im.save(buf, 'JPEG', quality=85, optimize=True)
-                        cover = buf.getvalue()
-            except Exception as e:  # noqa: B902
-                log.info('market og:image download failed: %s', e)
+        if wb_nm_id and (not title or not cover):
+            wb_host, wb_card = await _fetch_wb_card_json(http, wb_nm_id)
+            if isinstance(wb_card, dict):
+                imt_name = _clean_market_title(wb_card.get('imt_name') or '', source_label)
+                if imt_name and not title:
+                    title = imt_name
+            if wb_host and not cover:
+                vol = wb_nm_id // 100000
+                part = wb_nm_id // 1000
+                for ext in ('webp', 'jpg'):
+                    cand = f'https://{wb_host}/vol{vol}/part{part}/{wb_nm_id}/images/big/1.{ext}'
+                    cover = await _download_product_cover(http, cand, referer=resolved_url)
+                    if cover:
+                        image_url = cand
+                        break
+
+        if not cover and image_url:
+            cover = await _download_product_cover(http, image_url, referer=resolved_url)
 
         if not cover:
             try:
@@ -1235,33 +1267,24 @@ async def recognize_marketplace_url(url, hint_title=''):
                     img2 = _extract_meta(mr.text[:250000], ('og:image', 'twitter:image'))
                     if img2:
                         img2 = urljoin(resolved_url, img2)
-                        ir2 = await http.get(img2, headers={'User-Agent': 'Mozilla/5.0'}, timeout=10)
-                        if ir2.status_code == 200 and 2500 <= len(ir2.content) <= 8 * 1024 * 1024:
-                            im2 = load_image(ir2.content)
-                            if min(im2.size) >= 180:
-                                im2.thumbnail((900, 900), LANCZOS)
-                                buf2 = io.BytesIO()
-                                im2.save(buf2, 'JPEG', quality=85, optimize=True)
-                                cover = buf2.getvalue()
-                                image_url = img2
+                        cover = await _download_product_cover(http, img2, referer=resolved_url)
+                        if cover:
+                            image_url = img2
             except Exception as e:  # noqa: B902
                 log.info('market tgbot preview fetch failed: %s', e)
 
-        if not cover and (source_label == 'Wildberries' or 'wildberries.ru' in resolved_url or 'wb.ru' in resolved_url):
+        if not cover and wb_nm_id:
             for cand in _wb_image_candidates(resolved_url, url):
-                try:
-                    ir = await http.get(cand, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'image/*'}, timeout=8)
-                    if ir.status_code == 200 and 2500 <= len(ir.content) <= 8 * 1024 * 1024:
-                        im = load_image(ir.content)
-                        if min(im.size) >= 180:
-                            im.thumbnail((900, 900), LANCZOS)
-                            buf = io.BytesIO()
-                            im.save(buf, 'JPEG', quality=85, optimize=True)
-                            cover = buf.getvalue()
-                            image_url = cand
-                            break
-                except Exception:  # noqa: B902
-                    continue
+                cover = await _download_product_cover(http, cand, referer=resolved_url)
+                if cover:
+                    image_url = cand
+                    break
+
+        clean_hint = _clean_market_title(_strip_prompt_prefixes(hint_title), source_label) if hint_title else ''
+        if clean_hint and (not title or title.startswith('Товар ·')):
+            title = clean_hint
+        if not title:
+            title = f'Товар · {source_label}'
 
         fallback = cover or make_text_fallback(title, subtitle=source_label)
         out = dict(DEFAULT_RESULT)
@@ -1277,7 +1300,7 @@ async def recognize_marketplace_url(url, hint_title=''):
             'source_label': source_label,
             'source_url': _safe_external_url(url),
             'facts': [['Источник', source_label]],
-            'conf': 85 if cover else 65,
+            'conf': 88 if cover else 65,
             'rating': None,
             'price': price,
             'buy_links': [{'label': source_label, 'url': url}],
@@ -1312,7 +1335,6 @@ async def ai_recognize(image_bytes, caption):
     except Exception as e:  # noqa: B902
         log.warning('ai image prep failed: %s', e)
         return None
-
     prompt = (
         'Ты — помощник приложения «Полка»: пользователь складывает скриншоты того, что хочет посмотреть, пройти или купить.\n'
         'Определи, что изображено на скриншоте. Учитывай подпись пользователя, если она есть.\n'
@@ -1654,7 +1676,6 @@ async def recognize_image(data, caption):
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
-
     im = load_image(data)
     (tokens, lines), ai = await asyncio.gather(
         asyncio.to_thread(ocr_image, im),
@@ -1671,16 +1692,15 @@ async def recognize_image(data, caption):
     ocr_text = best_ocr_query(lines, im.width, im.height)
     caption_query = '' if _is_genre_only_query(parsed['query']) else parsed['query']
     safe_ocr = '' if _looks_like_comment_noise(ocr_text) else ocr_text
-
     ai_kind = (ai.get('kind') if ai else None) or None
     ai_title = _strip_prompt_prefixes((ai.get('title') if ai else '') or '')
     ai_query = _strip_prompt_prefixes((ai.get('query') if ai else '') or '')
     ai_desc = ((ai.get('description') if ai else '') or '').strip()
+
     if _is_genre_only_query(ai_title):
         ai_title = ''
     if _is_genre_only_query(ai_query):
         ai_query = ''
-
     if clean_caption and not _is_genre_only_query(clean_caption):
         parsed_hint = parse_caption(clean_caption)
         if parsed_hint['query'] and not ai_title:
@@ -1688,9 +1708,9 @@ async def recognize_image(data, caption):
 
     primary_query = ai_query or ai_title or safe_ocr or caption_query
     query = primary_query
-
     result = None
     timeout = httpx.Timeout(15.0, connect=8.0)
+
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
         if ai_kind in ('movie', 'series'):
             if primary_query:
@@ -1737,7 +1757,6 @@ async def recognize_image(data, caption):
                     result = candidate
                 elif kind_pref == 'auto' or parsed['shelf'] == 'buy':
                     result = await product_search(http, primary_query, prefer_query_title=True)
-
             if not result:
                 kind = kind_pref if kind_pref in ('movie', 'series', 'game', 'product') else ('product' if parsed['shelf'] == 'buy' else 'movie')
                 fallback_title = ai_title or safe_ocr or caption_query or 'Без названия'
@@ -1752,7 +1771,6 @@ async def recognize_image(data, caption):
     out['source_url'] = _safe_external_url(out.get('source_url'))
     if ai_desc and not out.get('overview'):
         out['overview'] = ai_desc
-
     if out.get('kind') == 'product' and query:
         if _is_genre_only_query(clean_caption) or re.search(r'(аниме|anime|фильм|кино|сериал|синкай)', (clean_caption + ' ' + query).lower()):
             out['kind'] = 'movie'
@@ -1766,7 +1784,6 @@ async def recognize_image(data, caption):
             out['buy_links'] = build_game_buy_links(out.get('title') or query)
     elif out.get('kind') in ('movie', 'series') and not out.get('watch_links'):
         out['watch_links'] = build_watch_links(out.get('title') or query)
-
     out['shot'] = shot
     out['fallback'] = fallback
     out['query'] = query
@@ -2076,11 +2093,9 @@ async def api_patch(item_id: int, body: ItemPatch, request: Request, user: dict 
     subtitle = None if body.subtitle is None else body.subtitle.strip()[:300]
     overview = None if body.overview is None else body.overview.strip()[:3000]
     price = None if body.price is None else body.price.strip()[:40]
-
     updated = await db_update_item(item_id, user['id'], shelf_id, title, subtitle, overview, price, kind)
     if not updated:
         raise HTTPException(status_code=404, detail='Карточка не найдена')
-
     if title is not None or kind is not None:
         if updated['kind'] in ('movie', 'series'):
             await db_set_links(item_id, 'watch_links', build_watch_links(updated['title']))
@@ -2089,7 +2104,6 @@ async def api_patch(item_id: int, body: ItemPatch, request: Request, user: dict 
             await db_set_links(item_id, 'buy_links', build_game_buy_links(updated['title']))
         elif updated['kind'] == 'product' and not _row_json(row, 'buy_links'):
             await db_set_links(item_id, 'buy_links', build_market_links(updated['title']))
-
     changed = [
         name for name, val in (
             ('полка', shelf_id), ('название', title), ('подзаголовок', subtitle),
