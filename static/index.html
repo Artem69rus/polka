@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Полка</title>
-<meta name="x-build" content="index-v3">
+<meta name="x-build" content="index-v4">
 <style>
 *{box-sizing:border-box}
 :root{
@@ -484,14 +484,22 @@ button{font-family:inherit}
     }
   }
   async function connectTelegram(){
-    var w = window.open('', '_blank');
+    var btn = $('#tgLinkBtn');
+    if(btn) btn.disabled = true;
     try {
       var d = await api('/api/telegram/link', { method: 'POST' });
-      if(w) w.location.href = d.url; else window.location.href = d.url;
+      var link = safeUrl((d && (d.url || d.link)) || '');
+      if(!link) throw new Error('Ссылка на Telegram не получена');
+      var w = window.open(link, '_blank', 'noopener,noreferrer');
+      if(!w) window.location.href = link;
       toast('Откройте Telegram и нажмите Start');
     } catch(err){
-      if(w) w.close();
-      toast(err.message || 'Не получилось');
+      var msg = (err && err.status === 404)
+        ? 'Маршрут привязки Telegram не найден (404). Проверьте бэкенд.'
+        : (err && err.message) || 'Не получилось подключить Telegram';
+      toast(msg);
+    } finally {
+      if(btn) btn.disabled = false;
     }
   }
   /* ---------- данные ---------- */
