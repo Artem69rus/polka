@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Полка — скриншот / маркетплейс / YouTube → черновик → полка.
+Полка — скриншот / маркетплейс / YouTube -> черновик -> полка.
 """
 import asyncio
 import base64
@@ -17,8 +17,8 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from urllib.parse import parse_qsl, quote_plus, urlencode, urljoin, urlparse, urlunparse
-
 import httpx
+
 try:
     import asyncpg
 except ImportError:  # pragma: no cover
@@ -47,7 +47,7 @@ TMDB_API_KEY = env('TMDB_API_KEY')
 SITE_PASSWORD = env('SITE_PASSWORD')
 DATABASE_URL = env('DATABASE_URL')
 SITE_URL = (env('SITE_URL') or env('RENDER_EXTERNAL_URL')).rstrip('/')
-BOT_USERNAME = env('BOT_USERNAME')
+BOT_USERNAME = env('BOT_USERNAME').lstrip('@')
 ADMIN_USERNAME = (env('ADMIN_USERNAME') or 'admin').lower()
 GEMINI_API_KEY = env('GEMINI_API_KEY')
 GEMINI_MODEL = env('GEMINI_MODEL') or 'gemini-2.5-flash'
@@ -174,7 +174,7 @@ _MIGRATIONS = (
 def _clean_dsn(dsn):
     u = urlparse(dsn)
     q = dict(parse_qsl(u.query))
-    q.pop('sslmode', '')
+    q.pop('sslmode', None)
     clean = urlunparse((u.scheme, u.netloc, u.path, u.params, urlencode(q), u.fragment))
     need_ssl = 'neon.tech' in clean or 'sslmode=require' in dsn
     return clean, ('require' if need_ssl else None)
@@ -845,9 +845,10 @@ def parse_caption(caption):
             kind = kind or 'movie'
         else:
             kind = kind or 'auto'
-    words = re.findall(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-\.']*", raw)
+    words = re.findall(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-']* ", raw + ' ')
+    words = [w.strip() for w in words if w.strip()]
     kept = [wd for wd in words if wd.lower().replace('ё', 'е') not in STOPWORDS]
-    query = re.sub(r'\s+', ' ', ' '.join(kept).strip(' .,!-—'))[:120]
+    query = re.sub(r'\s+', ' ', ' '.join(kept).strip(' .,-—'))[:120]
     return {'shelf': shelf, 'kind': kind, 'query': query}
 
 
@@ -869,7 +870,7 @@ def best_ocr_query(lines, w, h):
         if ln['y'] / h > 0.62 or _looks_like_comment_noise(t):
             continue
         words = [
-            wd for wd in re.findall(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-\.']+", t)
+            wd for wd in re.findall(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-']+", t)
             if wd.lower().replace('ё', 'е') not in STOPWORDS
         ]
         if not words:
@@ -893,7 +894,7 @@ def best_ocr_query(lines, w, h):
     return ' '.join(c['text'] for c in group)[:80]
 
 
-URL_RE = re.compile(r'https?://[^\s<>"]+', re.I)
+URL_RE = re.compile(r'https?://[^\s<>"\']+', re.I)
 BAD_TITLE_RE = re.compile(
     r'(доступ ограничен|captcha|robot|антибот|ozon\.ru|wildberries|яндекс\s*маркет|страница не найдена|404)',
     re.I,
@@ -947,7 +948,7 @@ def is_youtube_url(url):
 
 def _clean_youtube_title(raw):
     t = re.sub(r'\s+', ' ', html.unescape(raw or '')).strip()
-    t = re.sub(r'\s*[-|–—]\s*YouTube$', '', t, flags=re.I).strip()
+    t = re.sub(r'\s*[-–—]\s*YouTube$', '', t, flags=re.I).strip()
     return t[:140]
 
 
@@ -966,7 +967,6 @@ def _extract_json_ld_video_desc(body):
 
 
 async def recognize_youtube_url(url, hint_title=''):
-    """Создаёт карточку видео/Shorts по ссылке на YouTube."""
     vid = extract_youtube_id(url)
     is_short = '/shorts/' in (url or '').lower()
     canonical_url = f'https://www.youtube.com/shorts/{vid}' if (is_short and vid) else (
@@ -1072,7 +1072,7 @@ async def recognize_youtube_url(url, hint_title=''):
 def _clean_market_title(raw, source_label):
     t = re.sub(r'\s+', ' ', html.unescape(raw or '')).strip()
     t = re.sub(
-        r'\s*[-|–—/]\s*(купить на ozon|ozon|wildberries|wb|яндекс\s*маркет|интернет-магазин).*$',
+        r'\s*[-–—/]\s*(купить на ozon|ozon|wildberries|wb|яндекс\s*маркет|интернет-магазин).*$',
         '',
         t,
         flags=re.I,
@@ -1186,7 +1186,6 @@ PRICE_RE = re.compile(
 
 
 async def recognize_marketplace_url(url, hint_title=''):
-    """Создаёт карточку товара по ссылке. В buy_links — только исходная ссылка."""
     source_label = 'Маркетплейс'
     try:
         host = (urlparse(url).netloc or '').lower().replace('www.', '')
@@ -1198,14 +1197,12 @@ async def recognize_marketplace_url(url, hint_title=''):
             source_label = 'Я.Маркет'
     except Exception:  # noqa: B902
         pass
-
     title = ''
     image_url = ''
     price = None
     resolved_url = url
     cover = None
     timeout = httpx.Timeout(12.0, connect=6.0)
-
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
         try:
             r = await http.get(
@@ -1232,10 +1229,8 @@ async def recognize_marketplace_url(url, hint_title=''):
                         price = format(n, ',').replace(',', ' ') + ' ₽'
         except Exception as e:  # noqa: B902
             log.info('market url fetch failed: %s', e)
-
         is_wb = source_label == 'Wildberries' or 'wildberries.ru' in resolved_url or 'wb.ru' in resolved_url
         wb_nm_id = _extract_wb_nm_id(resolved_url, url) if is_wb else None
-
         if wb_nm_id and (not title or not cover):
             wb_host, wb_card = await _fetch_wb_card_json(http, wb_nm_id)
             if isinstance(wb_card, dict):
@@ -1251,10 +1246,8 @@ async def recognize_marketplace_url(url, hint_title=''):
                     if cover:
                         image_url = cand
                         break
-
         if not cover and image_url:
             cover = await _download_product_cover(http, image_url, referer=resolved_url)
-
         if not cover:
             try:
                 mr = await http.get(
@@ -1272,20 +1265,17 @@ async def recognize_marketplace_url(url, hint_title=''):
                             image_url = img2
             except Exception as e:  # noqa: B902
                 log.info('market tgbot preview fetch failed: %s', e)
-
         if not cover and wb_nm_id:
             for cand in _wb_image_candidates(resolved_url, url):
                 cover = await _download_product_cover(http, cand, referer=resolved_url)
                 if cover:
                     image_url = cand
                     break
-
         clean_hint = _clean_market_title(_strip_prompt_prefixes(hint_title), source_label) if hint_title else ''
         if clean_hint and (not title or title.startswith('Товар ·')):
             title = clean_hint
         if not title:
             title = f'Товар · {source_label}'
-
         fallback = cover or make_text_fallback(title, subtitle=source_label)
         out = dict(DEFAULT_RESULT)
         out.update({
@@ -1345,7 +1335,7 @@ async def ai_recognize(image_bytes, caption):
         'Важно: игнорируй комментарии, ники (@...) и подписи зрителей под видео; если подпись — только жанр/категория, бери название строго со скриншота.\n'
         'Подпись пользователя: ' + (clean_cap or '(пусто)')
     )
-    url = f'[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){GEMINI_MODEL}:generateContent'
+    url = f'https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent'
     payload = {
         'contents': [{'role': 'user', 'parts': [
             {'text': prompt},
@@ -1401,12 +1391,12 @@ def build_watch_links(title):
         return []
     enc = quote_plus(q)
     return [
-        {'label': 'Кинопоиск', 'url': '[https://www.kinopoisk.ru/index.php?kp_query=](https://www.kinopoisk.ru/index.php?kp_query=)' + enc},
-        {'label': 'VK Видео', 'url': '[https://vkvideo.ru/?q=](https://vkvideo.ru/?q=)' + enc},
-        {'label': 'Okko', 'url': '[https://okko.tv/search?query=](https://okko.tv/search?query=)' + enc},
-        {'label': 'Wink', 'url': '[https://wink.ru/search?query=](https://wink.ru/search?query=)' + enc},
-        {'label': 'Иви', 'url': '[https://www.ivi.ru/search/?q=](https://www.ivi.ru/search/?q=)' + enc},
-        {'label': 'ZONA', 'url': '[https://zona.plus/search/](https://zona.plus/search/)' + enc},
+        {'label': 'Кинопоиск', 'url': 'https://www.kinopoisk.ru/index.php?kp_query=' + enc},
+        {'label': 'VK Видео', 'url': 'https://vkvideo.ru/?q=' + enc},
+        {'label': 'Okko', 'url': 'https://okko.tv/search?query=' + enc},
+        {'label': 'Wink', 'url': 'https://wink.ru/search?query=' + enc},
+        {'label': 'Иви', 'url': 'https://www.ivi.ru/search/?q=' + enc},
+        {'label': 'ZONA', 'url': 'https://zona.plus/search/' + enc},
     ]
 
 
@@ -1456,7 +1446,7 @@ async def _tmdb_details(http, mtype, tid, query):
         'poster_url': poster_url,
         'cover': None,
         'source_label': 'TMDB',
-        'source_url': f'[https://www.themoviedb.org/](https://www.themoviedb.org/){page}/{tid}',
+        'source_url': f'https://www.themoviedb.org/{page}/{tid}',
         'facts': facts,
         'conf': conf,
         'rating': f'{vote:.1f}' if vote else None,
@@ -1503,9 +1493,9 @@ def build_market_links(query):
         return []
     enc = quote_plus(q)
     return [
-        {'label': 'Ozon', 'url': '[https://www.ozon.ru/search/?text=](https://www.ozon.ru/search/?text=)' + enc},
-        {'label': 'Wildberries', 'url': '[https://www.wildberries.ru/catalog/0/search.aspx?search=](https://www.wildberries.ru/catalog/0/search.aspx?search=)' + enc},
-        {'label': 'Я.Маркет', 'url': '[https://market.yandex.ru/search?text=](https://market.yandex.ru/search?text=)' + enc},
+        {'label': 'Ozon', 'url': 'https://www.ozon.ru/search/?text=' + enc},
+        {'label': 'Wildberries', 'url': 'https://www.wildberries.ru/catalog/0/search.aspx?search=' + enc},
+        {'label': 'Я.Маркет', 'url': 'https://market.yandex.ru/search?text=' + enc},
     ]
 
 
@@ -1515,10 +1505,10 @@ def build_game_buy_links(query):
         return []
     enc = quote_plus(q)
     return [
-        {'label': 'Steam', 'url': '[https://store.steampowered.com/search/?term=](https://store.steampowered.com/search/?term=)' + enc},
-        {'label': 'Ozon', 'url': '[https://www.ozon.ru/search/?text=](https://www.ozon.ru/search/?text=)' + enc},
-        {'label': 'Wildberries', 'url': '[https://www.wildberries.ru/catalog/0/search.aspx?search=](https://www.wildberries.ru/catalog/0/search.aspx?search=)' + enc},
-        {'label': 'Я.Маркет', 'url': '[https://market.yandex.ru/search?text=](https://market.yandex.ru/search?text=)' + enc},
+        {'label': 'Steam', 'url': 'https://store.steampowered.com/search/?term=' + enc},
+        {'label': 'Ozon', 'url': 'https://www.ozon.ru/search/?text=' + enc},
+        {'label': 'Wildberries', 'url': 'https://www.wildberries.ru/catalog/0/search.aspx?search=' + enc},
+        {'label': 'Я.Маркет', 'url': 'https://market.yandex.ru/search?text=' + enc},
     ]
 
 
@@ -1608,7 +1598,6 @@ DEFAULT_RESULT = {
     'source_url': None, 'facts': [], 'conf': 0, 'rating': None,
     'price': None, 'buy_links': [], 'watch_links': [],
 }
-
 _RECOG_CACHE = {}
 _RECOG_CACHE_TTL = 7200.0
 
@@ -1687,7 +1676,6 @@ async def recognize_image(data, caption):
     fb_buf = io.BytesIO()
     fb_img.save(fb_buf, 'JPEG', quality=82, optimize=True)
     fallback = fb_buf.getvalue()
-
     parsed = parse_caption(clean_caption)
     ocr_text = best_ocr_query(lines, im.width, im.height)
     caption_query = '' if _is_genre_only_query(parsed['query']) else parsed['query']
@@ -1696,7 +1684,6 @@ async def recognize_image(data, caption):
     ai_title = _strip_prompt_prefixes((ai.get('title') if ai else '') or '')
     ai_query = _strip_prompt_prefixes((ai.get('query') if ai else '') or '')
     ai_desc = ((ai.get('description') if ai else '') or '').strip()
-
     if _is_genre_only_query(ai_title):
         ai_title = ''
     if _is_genre_only_query(ai_query):
@@ -1705,12 +1692,10 @@ async def recognize_image(data, caption):
         parsed_hint = parse_caption(clean_caption)
         if parsed_hint['query'] and not ai_title:
             ai_title = parsed_hint['query']
-
     primary_query = ai_query or ai_title or safe_ocr or caption_query
     query = primary_query
     result = None
     timeout = httpx.Timeout(15.0, connect=8.0)
-
     async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
         if ai_kind in ('movie', 'series'):
             if primary_query:
@@ -1765,7 +1750,6 @@ async def recognize_image(data, caption):
                 else:
                     result = _minimal_result(kind, fallback_title, ai_desc, 40)
                     result['subtitle'] = 'в сети не нашлось — оставлю ваш скриншот'
-
     out = dict(DEFAULT_RESULT)
     out.update(result)
     out['source_url'] = _safe_external_url(out.get('source_url'))
@@ -1963,7 +1947,7 @@ def _youtube_watch_links(row, raw_links):
 @app.post('/api/register')
 async def api_register(body: Credentials, request: Request, response: Response):
     username = re.sub(r'\s+', '', body.username or '').lower()
-    if not re.fullmatch(r'[a-z0-9_.\-]{3,24}', username):
+    if not re.fullmatch(r'[a-z0-9_.-]{3,24}', username):
         raise HTTPException(status_code=400, detail='Логин: 3–24 символа, латиница, цифры, _ . -')
     password = body.password or ''
     if len(password) < 6 or len(password) > 128:
@@ -2024,7 +2008,7 @@ async def api_tg_link(user: dict = Depends(current_user)):
         raise HTTPException(status_code=503, detail='Бот ещё не запустился, попробуйте чуть позже')
     code = secrets.token_urlsafe(9)
     await db_set_link_code(user['id'], code)
-    return {'url': f'[https://t.me/](https://t.me/){BOT_USERNAME}?start={code}'}
+    return {'url': f'https://t.me/{BOT_USERNAME}?start={code}'}
 
 
 @app.get('/api/items')
@@ -2170,7 +2154,7 @@ async def api_shelf_rename(sid: int, body: ShelfName, request: Request, user: di
     if dup and int(dup['id']) != sid:
         raise HTTPException(status_code=409, detail='Полка с таким названием уже есть')
     row = await db_rename_shelf(sid, user['id'], name)
-    await db_log(user['id'], user['username'], 'shelf_renamed', f"{old['name']} → {name}", client_ip(request))
+    await db_log(user['id'], user['username'], 'shelf_renamed', f"{old['name']} -> {name}", client_ip(request))
     return {'shelf': {'id': row['id'], 'name': row['name']}}
 
 
