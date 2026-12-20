@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Полка</title>
-<meta name="x-build" content="index-v4">
+<meta name="x-build" content="index-v5-clean">
 <style>
 *{box-sizing:border-box}
 :root{
@@ -32,7 +32,6 @@ body::before{
 }
 button{font-family:inherit}
 [hidden]{display:none !important}
-/* ---------- auth screen ---------- */
 .gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
 .gate-card{width:min(420px,100%);background:linear-gradient(180deg,#221b14,#1a140e);border:1px solid #3c2f21;border-radius:22px;padding:32px 30px 26px;box-shadow:0 40px 80px -30px #000;text-align:center;animation:rise .4s cubic-bezier(.2,.8,.2,1)}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}}
@@ -50,7 +49,6 @@ button{font-family:inherit}
 .gate-btn:hover{background:#ffb461}
 .gate-btn:disabled{opacity:.6;cursor:default}
 .gate-err{min-height:18px;margin:12px 0 0;font-size:12px;color:#e0907a;text-align:center}
-/* ---------- header ---------- */
 .top{max-width:1320px;margin:0 auto;padding:26px 28px 8px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
 .brand{display:flex;gap:14px;align-items:center}
 .logo-mark{width:46px;height:46px;flex:none}
@@ -58,10 +56,8 @@ button{font-family:inherit}
 .top-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .btn-top{background:transparent;border:1px solid #3a2e21;color:var(--muted);font-size:11.5px;padding:7px 13px;border-radius:999px;cursor:pointer;transition:.18s}
 .btn-top:hover{color:var(--ink);border-color:#5a452e}
-/* ---------- layout ---------- */
 .layout{max-width:1320px;margin:0 auto;padding:22px 28px 64px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:36px;align-items:start}
 @media (max-width:980px){.layout{grid-template-columns:1fr;gap:26px}}
-/* ---------- side ---------- */
 .side{position:sticky;top:22px}
 @media (max-width:980px){.side{position:static}}
 .how{background:linear-gradient(180deg,#211a13,#1a140f);border:1px solid #3a2d20;border-radius:18px;padding:18px}
@@ -75,7 +71,6 @@ button{font-family:inherit}
 .tg-btn:hover{background:#ffb461}
 .tg-status{margin-top:16px;text-align:center;font-size:12px;color:var(--sage);border:1px dashed #3a4d3d;border-radius:11px;padding:10px 12px}
 .tg-status.off{color:var(--faint);border-color:#3a2e21}
-/* ---------- shelf ---------- */
 .shelf-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 .col-title{margin:0;font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:.02em}
 .col-sub{margin:5px 0 0;font-size:12px;color:var(--muted)}
@@ -110,7 +105,6 @@ button{font-family:inherit}
 .slot:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 .slot .plus{width:38px;height:38px;border-radius:50%;border:1px solid #4a3a28;display:grid;place-items:center;font-size:20px;color:var(--amber);font-family:var(--serif);flex:none}
 .slot span:last-child{font-size:11.5px;line-height:1.45;max-width:150px}
-/* ---------- modal ---------- */
 .overlay{position:fixed;inset:0;z-index:50;background:#070503e6;backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:24px;animation:fade .2s ease}
 @keyframes fade{from{opacity:0}}
 .sheet{position:relative;width:min(860px,100%);max-height:calc(100vh - 48px);overflow-y:auto;background:#1c1611;border:1px solid #3c2f21;border-radius:20px;padding:24px;display:grid;grid-template-columns:236px minmax(0,1fr);gap:26px;box-shadow:0 44px 80px -30px #000;animation:sheetIn .3s cubic-bezier(.2,.8,.2,1)}
@@ -146,7 +140,6 @@ button{font-family:inherit}
 .btn.ghost:hover{color:var(--ink);border-color:#5a452e}
 .btn.danger{color:#f0b3a3;border-color:#5a2e24;background:#2a1612}
 .btn.danger:hover{background:#3a1d17;border-color:#7d4132}
-/* ---------- shelves manager / edit / admin ---------- */
 .sheet.mgr-sheet{display:block;max-width:540px}
 .sheet.edit-sheet{display:block;max-width:560px}
 .sheet.admin-sheet{display:block;max-width:780px}
@@ -185,8 +178,6 @@ button{font-family:inherit}
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
   html{scroll-behavior:auto}
 }
-
-/* ---------- bulk select mode ---------- */
 .btn-top.active{color:#1c1207;background:var(--amber);border-color:var(--amber);font-weight:700}
 .shelf.select-mode .card{border-color:#5a452e;box-shadow:inset 0 0 0 1px rgba(240,162,75,.28)}
 .shelf.select-mode .card.selected{
@@ -218,7 +209,6 @@ button{font-family:inherit}
 .bulk-info{font-size:13px;color:var(--ink)}
 .bulk-info b{color:var(--amber);font-family:var(--mono)}
 .bulk-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-
 </style>
 </head>
 <body>
@@ -393,7 +383,6 @@ button{font-family:inherit}
       return ct.indexOf('json') >= 0 ? r.json() : r.text();
     });
   }
-  /* ---------- вход / регистрация ---------- */
   function showGate(msg){
     appEl.hidden = true;
     gate.hidden = false;
@@ -488,21 +477,28 @@ button{font-family:inherit}
     if(btn) btn.disabled = true;
     try {
       var d = await api('/api/telegram/link', { method: 'POST' });
-      var link = safeUrl((d && (d.url || d.link)) || '');
+      var link = safeUrl((d && (d.url || d.link || d.deep_link || d.start_url)) || '');
       if(!link) throw new Error('Ссылка на Telegram не получена');
       var w = window.open(link, '_blank', 'noopener,noreferrer');
       if(!w) window.location.href = link;
       toast('Откройте Telegram и нажмите Start');
     } catch(err){
-      var msg = (err && err.status === 404)
-        ? 'Маршрут привязки Telegram не найден (404). Проверьте бэкенд.'
-        : (err && err.message) || 'Не получилось подключить Telegram';
-      toast(msg);
+      var bot = (state.cfg.bot_username || '').replace(/^@/, '');
+      if(bot){
+        var fallback = 'https://t.me/' + encodeURIComponent(bot) + '?start=link';
+        var w2 = window.open(fallback, '_blank', 'noopener,noreferrer');
+        if(!w2) window.location.href = fallback;
+        toast('Эндпоинт /api/telegram/link не ответил (' + (err.status || 'err') + ') — открыт бот');
+      } else {
+        var msg = (err && err.status === 404)
+          ? 'Маршрут привязки Telegram не найден (404). Проверьте бэкенд.'
+          : (err && err.message) || 'Не получилось подключить Telegram';
+        toast(msg);
+      }
     } finally {
       if(btn) btn.disabled = false;
     }
   }
-  /* ---------- данные ---------- */
   async function loadMe(){
     var d = await api('/api/me');
     state.user = d.user;
@@ -564,7 +560,8 @@ button{font-family:inherit}
     '</button>';
   }
   function wireImages(root){
-    $$('img[data-fallback]', root).forEach(function(im){
+    $('img[data-fallback]', root);
+    Array.prototype.slice.call(root.querySelectorAll('img[data-fallback]')).forEach(function(im){
       if(im.getAttribute('data-bound')) return;
       im.setAttribute('data-bound', '1');
       im.addEventListener('error', function(){
@@ -667,7 +664,6 @@ button{font-family:inherit}
     renderTabs();
     renderShelf(false);
   }
-  /* ---------- обновление ---------- */
   async function refresh(){
     if(!state.user) return;
     try {
@@ -717,7 +713,6 @@ button{font-family:inherit}
   function stopPolling(){
     if(state.pollTimer){ clearInterval(state.pollTimer); state.pollTimer = null; }
   }
-  /* ---------- карточка ---------- */
   function linkChips(list){
     return (list || []).map(function(l){
       var href = safeUrl(l && l.url);
@@ -803,7 +798,6 @@ button{font-family:inherit}
     }
     lastFocus = null;
   }
-  /* ---------- редактирование карточки ---------- */
   function openEdit(id){
     var it = state.items.filter(function(x){ return x.id === id; })[0];
     if(!it) return;
@@ -888,7 +882,6 @@ button{font-family:inherit}
       toast('Не получилось перенести');
     }
   }
-  /* ---------- управление полками ---------- */
   function openManager(){
     managerOpen = true;
     modalId = null;
@@ -942,7 +935,6 @@ button{font-family:inherit}
       toast('Не получилось удалить');
     }
   }
-  /* ---------- админ ---------- */
   function fmtDate(s){
     if(!s) return '—';
     try {
@@ -998,7 +990,6 @@ button{font-family:inherit}
     if(u) window.open('https://t.me/' + encodeURIComponent(u), '_blank', 'noopener');
     else toast('Ссылка на бота не настроена');
   }
-  /* ---------- события ---------- */
   $('#logoutBtn').addEventListener('click', async function(){
     stopPolling();
     closeModal(true);
@@ -1112,7 +1103,6 @@ button{font-family:inherit}
     if(toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2200);
   }
-  /* ---------- старт ---------- */
   (async function init(){
     try {
       await loadMe();
