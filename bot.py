@@ -1,10 +1,6 @@
 # -*- coding: utf-8 -*-
 """
 Telegram-бот «Полка» (aiogram 3, long polling).
-Сценарии:
-- Скриншот -> подсказка -> черновик (Подтвердить / Редактировать / Отменить) -> полка.
-- Ссылка на маркетплейс -> черновик товара -> полка.
-- Ссылка на YouTube / Shorts -> предложение подписи/названия -> черновик видео с описанием и превью -> полка.
 """
 import html
 import io
@@ -12,7 +8,6 @@ import json
 import logging
 import re
 import time
-
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -27,11 +22,9 @@ from aiogram.types import (
     Message,
     ReplyKeyboardMarkup,
 )
-
 import app as core
 
 log = logging.getLogger('polka.bot')
-
 bot = Bot(token=core.BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 dp = Dispatcher()
 
@@ -43,16 +36,11 @@ KIND_LABEL = {
     'video': 'Видео',
 }
 EMPTY_KB = InlineKeyboardMarkup(inline_keyboard=[])
-
 BTN_MEDIA = '🎬 Фильм / Сериал'
 BTN_SHOP = '🛒 Товар по ссылке'
 BTN_YT = '▶️ YouTube'
 BTN_CANCEL = '❌ Отмена'
-
 TTL_SEC = 600.0
-# chat_id -> {'step': 'wait_hint'|'wait_edit'|'wait_url'|'wait_yt_url'|'wait_yt_caption',
-#             'item_id': int|None, 'file_id': str|None, 'url': str|None,
-#             'mode': 'auto'|'media'|'product'|'video', 'card_message_id': int|None, 'expires_at': float}
 FLOW = {}
 
 
@@ -106,11 +94,9 @@ def _safe_caption(lines, limit=1024):
         out.append(s)
         cur_len += add_len
     text = '\n'.join(out)
-    # Страховка от незакрытых <b> / <a>
     if text.count('<b>') > text.count('</b>'):
         text = text.replace('<b>', '').replace('</b>', '')
     if re.search(r'<a\b[^>]*>', text) and text.count('</a>') < len(re.findall(r'<a\b[^>]*>', text)):
-        # Убираем неполный хвост ссылки, если вдруг пролез
         text = re.sub(r'<a\b[^>]*>[^<]*$', '', text)
     return text[:limit]
 
@@ -284,7 +270,6 @@ async def cmd_start(message: Message):
             return
         await message.answer('Код не найден или устарел. Откройте сайт и нажмите «Подключить Telegram» ещё раз.')
         return
-
     user = await core.db_user_by_chat(message.chat.id)
     if not user:
         await message.answer(_link_hint())
@@ -313,7 +298,6 @@ async def _create_draft_from_photo(message, file_id, hint, user, mode='media', e
         data = buf.getvalue()
         if len(data) > 15 * 1024 * 1024:
             raise ValueError('файл больше 15 МБ')
-
         caption = core._strip_prompt_prefixes(hint or '')
         result = await core.recognize_image(data, caption)
         if mode == 'media' and result.get('kind') == 'product':
@@ -324,10 +308,8 @@ async def _create_draft_from_photo(message, file_id, hint, user, mode='media', e
         elif mode == 'product':
             result['kind'] = 'product'
             result['watch_links'] = []
-
         shelves = await core.db_list_shelves(user['id'])
         default_shelf_id = int(shelves[0]['id']) if shelves else None
-
         if existing_item_id:
             await core.db_replace_item_recognition(existing_item_id, user['id'], result)
             item_id = existing_item_id
@@ -337,17 +319,13 @@ async def _create_draft_from_photo(message, file_id, hint, user, mode='media', e
             item['user_id'] = user['id']
             item['shelf_id'] = default_shelf_id
             item_id = await core.db_create_item(item)
-
         await core.db_log(user['id'], user['username'], 'draft_recognition', str(result.get('title') or ''))
-
         preview = await _pick_preview(result, fallback_bytes=data)
         cap = _caption_text(result, draft=True)
         kb = _draft_kb(item_id)
-
         sent_msg_id = await _send_or_edit_card(
             message, message.chat.id, preview, cap, kb, edit_msg_id=edit_msg_id
         )
-
         _set_flow(
             message.chat.id,
             step='review',
@@ -380,7 +358,6 @@ async def _create_draft_from_url(message, url, hint_title, user):
         item['shelf_id'] = int(shelves[0]['id']) if shelves else None
         item_id = await core.db_create_item(item)
         await core.db_log(user['id'], user['username'], 'draft_market_url', str(result.get('title') or url))
-
         preview = await _pick_preview(result)
         sent_msg_id = await _send_or_edit_card(
             message,
@@ -417,7 +394,6 @@ async def _create_draft_from_youtube(message, url, hint_title, user, existing_it
         result = await core.recognize_youtube_url(url, hint_title=hint_title)
         shelves = await core.db_list_shelves(user['id'])
         default_shelf_id = int(shelves[0]['id']) if shelves else None
-
         if existing_item_id:
             await core.db_replace_item_recognition(existing_item_id, user['id'], result)
             item_id = existing_item_id
@@ -427,13 +403,10 @@ async def _create_draft_from_youtube(message, url, hint_title, user, existing_it
             item['user_id'] = user['id']
             item['shelf_id'] = default_shelf_id
             item_id = await core.db_create_item(item)
-
         await core.db_log(user['id'], user['username'], 'draft_youtube_url', str(result.get('title') or url))
-
         preview = await _pick_preview(result)
         cap = _caption_text(result, draft=True)
         kb = _draft_kb(item_id)
-
         sent_msg_id = await _send_or_edit_card(
             message,
             message.chat.id,
@@ -442,7 +415,6 @@ async def _create_draft_from_youtube(message, url, hint_title, user, existing_it
             kb,
             edit_msg_id=edit_msg_id,
         )
-
         _set_flow(
             message.chat.id,
             step='review',
@@ -477,17 +449,14 @@ async def on_media(message: Message):
     file = message.photo[-1] if message.photo else message.document
     if file is None:
         return
-
     st = _get_flow(message.chat.id)
     mode = st.get('mode', 'media') if st else 'media'
     if mode == 'video':
         mode = 'media'
     caption = (message.caption or '').strip()
-
     if caption:
         await _create_draft_from_photo(message, file.file_id, caption, user, mode=mode)
         return
-
     _set_flow(
         message.chat.id,
         step='wait_hint',
@@ -510,7 +479,6 @@ async def on_text(message: Message):
         await message.answer(_link_hint())
         return
     text = (message.text or '').strip()
-
     if text == BTN_CANCEL:
         FLOW.pop(message.chat.id, None)
         await message.answer('Отменено.', reply_markup=_main_kb())
@@ -530,7 +498,6 @@ async def on_text(message: Message):
     if text.startswith('/'):
         await message.answer('Используй кнопки внизу или /start, /cancel.', reply_markup=_main_kb())
         return
-
     url = core.extract_first_url(text)
     if url and core.is_youtube_url(url):
         hint_title = ' '.join(text.replace(url, '').strip(' \n\r\t-—|').split())[:140]
@@ -544,30 +511,25 @@ async def on_text(message: Message):
                 reply_markup=_main_kb(),
             )
         return
-
     if url and core.is_marketplace_url(url):
         hint_title = ' '.join(text.replace(url, '').strip(' \n\r\t-—|').split())[:140]
         await _create_draft_from_url(message, url, hint_title, user)
         return
-
     st = _get_flow(message.chat.id)
     if st and st.get('step') == 'wait_yt_caption' and st.get('url'):
         hint = '' if text == '-' else text
         await _create_draft_from_youtube(message, st['url'], hint, user)
         return
-
     if st and st.get('step') == 'wait_hint' and st.get('file_id'):
         hint = '' if text == '-' else text
         await _create_draft_from_photo(message, st['file_id'], hint, user, mode=st.get('mode', 'media'))
         return
-
     if st and st.get('step') == 'wait_edit' and st.get('item_id'):
         row = await core.db_get(st['item_id'])
         if not row or row['user_id'] != user['id']:
             FLOW.pop(message.chat.id, None)
             await message.answer('Черновик не найден.')
             return
-
         if row['kind'] == 'video' and row['source_url']:
             await _create_draft_from_youtube(
                 message,
@@ -578,7 +540,6 @@ async def on_text(message: Message):
                 edit_msg_id=st.get('card_message_id'),
             )
             return
-
         raw_shot = row['shot'] or row['fallback']
         if raw_shot:
             status = await message.answer('Пересобираю черновик с учётом правки…')
@@ -602,7 +563,6 @@ async def on_text(message: Message):
             except Exception:  # noqa: B902
                 pass
         return
-
     await message.answer('Выбери режим внизу или пришли скриншот / ссылку на товар или YouTube.', reply_markup=_main_kb())
 
 
@@ -703,7 +663,7 @@ async def cb_confirm(cq: CallbackQuery):
                 await cq.message.reply(f'✓ На полке «{label}»', reply_markup=_site_kb() or EMPTY_KB)
         elif cq.message:
             await cq.message.edit_text(f'✓ На полке «{label}»', reply_markup=_site_kb() or EMPTY_KB)
-        await core.db_log(user['id'], user['username'], 'item_added', f"{row['title'] or ''} → {label}", '')
+        await core.db_log(user['id'], user['username'], 'item_added', f"{row['title'] or ''} -> {label}", '')
         await cq.answer(f'Добавлено на полку «{label}»')
     except Exception as e:  # noqa: B902
         log.exception('confirm failed')
