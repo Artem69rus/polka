@@ -556,7 +556,17 @@ async def db_delete_shelf(sid, user_id):
         await con.execute('delete from shelves where id=$1 and user_id=$2', sid, user_id)
         return moved, (target['name'] if target else None)
     return await with_db(op)
+    
+async def db_update_password(user_id, pass_hash):
+    await with_db(lambda con: con.execute('update users set pass_hash=$2 where id=$1', user_id, pass_hash))
 
+async def db_delete_user(user_id):
+    async def op(con):
+        await con.execute('delete from sessions where user_id=$1', user_id)
+        await con.execute('delete from items where user_id=$1', user_id)
+        await con.execute('delete from shelves where user_id=$1', user_id)
+        await con.execute('delete from users where id=$1', user_id)
+    return await with_db(op)
 
 async def db_cleanup():
     try:
@@ -1873,6 +1883,13 @@ class ItemPatch(BaseModel):
     overview: str | None = None
     price: str | None = None
     kind: str | None = None
+    
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+class AccountDelete(BaseModel):
+    password: str
 
 
 async def current_user(request: Request):
@@ -1993,6 +2010,28 @@ async def api_logout(request: Request, response: Response, user: dict = Depends(
         await db_session_delete(_token_hash(token))
     response.delete_cookie(SESSION_COOKIE, path='/')
     await db_log(user['id'], user['username'], 'logout', '', client_ip(request))
+    return {'ok': True}
+
+@app.post('/api/account/password')
+async def api_change_password(body: PasswordChange, request: Request, user: dict = Depends(current_user)):
+    row = await db_user_by_username(user['username'])
+    if not row or not verify_password(body.current_password or '', row['pass_hash']):
+        raise HTTPException(status_code=400, detail='Неверный текущий пароль')
+    new_pw = body.new_password or ''
+    if len(new_pw) < 6 or len(new_pw) > 128:
+        raise HTTPException(status_code=400, detail='Новый пароль: от 6 до 128 символов')
+    await db_update_password(user['id'], hash_password(new_pw))
+    await db_log(user['id'], user['username'], 'password_changed', '', client_ip(request))
+    return {'ok': True}
+
+@app.delete('/api/account')
+async def api_delete_account(body: AccountDelete, request: Request, response: Response, user: dict = Depends(current_user)):
+    row = await db_user_by_username(user['username'])
+    if not row or not verify_password(body.password or '', row['pass_hash']):
+        raise HTTPException(status_code=400, detail='Неверный пароль')
+    await db_log(user['id'], user['username'], 'account_deleted', '', client_ip(request))
+    await db_delete_user(user['id'])
+    response.delete_cookie(SESSION_COOKIE, path='/')
     return {'ok': True}
 
 
