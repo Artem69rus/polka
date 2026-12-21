@@ -107,7 +107,12 @@ button{font-family:inherit}
 .tg-btn:hover{filter:brightness(1.08)}
 .tg-status{margin-top:16px;text-align:center;font-size:12px;color:var(--sage);border:1px dashed var(--line);border-radius:11px;padding:10px 12px}
 .tg-status.off{color:var(--faint)}
-.shelf-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.shelf-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.shelf-search{flex:1 1 220px;min-width:170px;background:var(--panel);border:1px solid var(--line);border-radius:999px;color:var(--ink);font-size:12.5px;padding:8px 14px;outline:none;transition:.18s}
+.shelf-search:focus{border-color:var(--amber)}
+.shelf-select{background:var(--panel);border:1px solid var(--line);color:var(--ink);font-size:12px;padding:8px 12px;border-radius:999px;cursor:pointer;outline:none}
+.shelf-select:focus{border-color:var(--amber)}
+.bulk-select{background:var(--bg);border:1px solid var(--line);color:var(--ink);font-size:12px;padding:7px 11px;border-radius:10px;outline:none}
 .col-title{margin:0;font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:.02em}
 .col-sub{margin:5px 0 0;font-size:12px;color:var(--muted)}
 .tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line-soft);padding:4px;border-radius:999px;flex-wrap:wrap}
@@ -286,12 +291,32 @@ button{font-family:inherit}
         </div>
         <div class="tabs" id="tabs" role="tablist" aria-label="Фильтр полок"></div>
       </div>
+      <div class="shelf-tools" aria-label="Поиск и сортировка">
+        <input class="shelf-search" id="searchInput" type="search" placeholder="Поиск по названию, описанию, полке…">
+        <select class="shelf-select" id="kindFilter" aria-label="Тип карточки">
+          <option value="all">Все типы</option>
+          <option value="movie">Фильмы</option>
+          <option value="series">Сериалы</option>
+          <option value="game">Игры</option>
+          <option value="product">Товары</option>
+          <option value="video">Видео</option>
+        </select>
+        <select class="shelf-select" id="sortSelect" aria-label="Сортировка">
+          <option value="new">Сначала новые</option>
+          <option value="title">По алфавиту (А–Я)</option>
+          <option value="rating">По рейтингу</option>
+          <option value="price_asc">Цена: дешевле</option>
+          <option value="price_desc">Цена: дороже</option>
+        </select>
+      </div>
       <div class="shelf" id="shelf"></div>
       <div class="bulk-bar" id="bulkBar" hidden>
         <div class="bulk-info">Выбрано: <b id="bulkCount">0</b></div>
         <div class="bulk-actions">
           <button class="btn-top" id="bulkSelectAllBtn" type="button">Выбрать все</button>
           <button class="btn-top" id="bulkClearBtn" type="button">Снять выделение</button>
+          <select class="bulk-select" id="bulkShelfSelect" aria-label="Перенести на полку"></select>
+          <button class="btn-top" id="bulkMoveBtn" type="button">Перенести</button>
           <button class="btn danger" id="bulkDeleteBtn" type="button">Удалить выбранные</button>
           <button class="btn ghost" id="bulkDoneBtn" type="button">Готово</button>
         </div>
@@ -316,6 +341,7 @@ button{font-family:inherit}
   };
   var state = {
     user: null, items: [], shelves: [], filter: 'all',
+    kindFilter: 'all', sortBy: 'new', search: '',
     cfg: { bot_username: '' }, pollTimer: null, lastDataSig: null,
     selectMode: false, selectedIds: []
   };
@@ -554,17 +580,55 @@ button{font-family:inherit}
       });
     });
   }
+  function parsePriceNum(p){
+    var m = String(p || '').replace(/\s+/g, '').match(/(\d+(?:[.,]\d+)?)/);
+    return m ? parseFloat(m[1].replace(',', '.')) : null;
+  }
   function visibleItems(){
-    return state.items.filter(function(it){ return state.filter === 'all' || it.shelf_id === state.filter; });
+    var q = (state.search || '').trim().toLowerCase().replace(/ё/g, 'е');
+    var list = state.items.filter(function(it){
+      if(state.filter !== 'all' && it.shelf_id !== state.filter) return false;
+      if(state.kindFilter !== 'all' && it.kind !== state.kindFilter) return false;
+      if(q){
+        var hay = [it.title, it.subtitle, it.overview, it.shelf_name, it.source_label].join(' ').toLowerCase().replace(/ё/g, 'е');
+        if(hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+    if(state.sortBy === 'title'){
+      list.sort(function(a, b){ return String(a.title || '').localeCompare(String(b.title || ''), 'ru'); });
+    } else if(state.sortBy === 'rating'){
+      list.sort(function(a, b){ return (parseFloat(b.rating) || -1) - (parseFloat(a.rating) || -1); });
+    } else if(state.sortBy === 'price_asc' || state.sortBy === 'price_desc'){
+      list.sort(function(a, b){
+        var pa = parsePriceNum(a.price), pb = parsePriceNum(b.price);
+        if(pa == null && pb == null) return 0;
+        if(pa == null) return 1;
+        if(pb == null) return -1;
+        return state.sortBy === 'price_asc' ? pa - pb : pb - pa;
+      });
+    }
+    return list;
+  }
+  function syncBulkShelfSelect(){
+    var sel = $('#bulkShelfSelect');
+    if(!sel) return;
+    var prev = sel.value;
+    sel.innerHTML = state.shelves.map(function(s){
+      return '<option value="' + s.id + '">' + esc(s.name) + '</option>';
+    }).join('');
+    if(prev && state.shelves.some(function(s){ return String(s.id) === prev; })) sel.value = prev;
   }
   function updateBulkBar(){
-    var bar = $('#bulkBar'), btn = $('#selectModeBtn'), cntEl = $('#bulkCount'), delBtn = $('#bulkDeleteBtn');
+    var bar = $('#bulkBar'), btn = $('#selectModeBtn'), cntEl = $('#bulkCount'), delBtn = $('#bulkDeleteBtn'), mvBtn = $('#bulkMoveBtn');
     if(btn){ btn.classList.toggle('active', state.selectMode); btn.setAttribute('aria-pressed', state.selectMode ? 'true' : 'false'); }
     shelfEl.classList.toggle('select-mode', state.selectMode);
     if(!bar) return;
     bar.hidden = !state.selectMode;
+    syncBulkShelfSelect();
     if(cntEl) cntEl.textContent = String(state.selectedIds.length);
     if(delBtn) delBtn.disabled = state.selectedIds.length === 0;
+    if(mvBtn) mvBtn.disabled = state.selectedIds.length === 0 || !state.shelves.length;
   }
   function renderShelf(preserveScroll){
     var keepY = preserveScroll ? window.scrollY : null;
@@ -785,6 +849,33 @@ button{font-family:inherit}
     renderShelf(true); updateBulkBar();
   });
   $('#bulkClearBtn').addEventListener('click', function(){ state.selectedIds = []; renderShelf(true); updateBulkBar(); });
+  $('#searchInput').addEventListener('input', function(e){
+    state.search = e.target.value || '';
+    renderShelf(false);
+  });
+  $('#kindFilter').addEventListener('change', function(e){
+    state.kindFilter = e.target.value || 'all';
+    renderShelf(false);
+  });
+  $('#sortSelect').addEventListener('change', function(e){
+    state.sortBy = e.target.value || 'new';
+    renderShelf(false);
+  });
+  $('#bulkMoveBtn').addEventListener('click', async function(){
+    var sel = $('#bulkShelfSelect');
+    var targetShelfId = sel ? parseInt(sel.value, 10) : 0;
+    var ids = state.selectedIds.slice();
+    if(!ids.length || !targetShelfId) return;
+    for(var i = 0; i < ids.length; i++){
+      try {
+        await api('/api/items/' + ids[i], {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shelf_id: targetShelfId })
+        });
+      } catch(e){}
+    }
+    state.selectedIds = []; state.selectMode = false; await refresh(); updateBulkBar(); toast('Перенесено');
+  });
   $('#bulkDeleteBtn').addEventListener('click', async function(){
     var ids = state.selectedIds.slice();
     if(!ids.length || !window.confirm('Удалить выбранные карточки (' + ids.length + ')?')) return;
