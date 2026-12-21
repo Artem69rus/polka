@@ -92,11 +92,11 @@ button{font-family:inherit}
 @media (max-width:980px){.layout{grid-template-columns:1fr;gap:26px}}
 .side{position:sticky;top:22px}
 @media (max-width:980px){.side{position:static}}
-.how,.account-box{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:18px}
-.account-box{margin-top:14px;padding:16px}
-.acc-row{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--muted);margin-bottom:12px}
+.how{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:18px}
+.tg-actions{display:flex;gap:8px;align-items:stretch;margin-top:16px}
+.tg-actions .tg-btn{margin-top:0;flex:1 1 auto}
+.tg-settings-btn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:11px 14px;border-radius:11px;white-space:nowrap}
 .acc-row b{color:var(--ink);font-family:var(--mono)}
-.acc-actions{display:flex;gap:8px;flex-wrap:wrap}
 .how-head{display:flex;gap:11px;align-items:center;margin-bottom:15px}
 .avatar{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f6ba6c,var(--amber-deep));color:#1a1209;display:grid;place-items:center;font-family:var(--serif);font-size:19px;font-weight:700;flex:none}
 .how-name{font-family:var(--serif);font-size:17px;line-height:1.1}
@@ -277,12 +277,6 @@ button{font-family:inherit}
         </ol>
         <div id="tgBox"></div>
       </div>
-      <div class="account-box" id="accountBox" hidden>
-        <div class="acc-row"><span>Логин</span><b id="accLogin">—</b></div>
-        <div class="acc-actions">
-          <button class="btn-top" id="accSettingsBtn" type="button">Настройка</button>
-        </div>
-      </div>
     </aside>
     <section aria-label="Полки">
       <div class="shelf-top">
@@ -457,18 +451,22 @@ button{font-family:inherit}
     var u = state.user;
     var adminBtn = $('#adminBtn');
     if(adminBtn) adminBtn.hidden = !(u && u.is_admin);
-    var accBox = $('#accountBox'), accLogin = $('#accLogin');
-    if(accBox) accBox.hidden = !u;
-    if(accLogin) accLogin.textContent = u ? u.username : '—';
     renderTgBox();
   }
   function renderTgBox(){
     var box = $('#tgBox');
     if(!box) return;
     var u = state.user;
-    if(u && u.tg_chat_id){ box.innerHTML = '<div class="tg-status">Telegram подключён ✓</div>'; return; }
-    if(state.cfg.bot_username){ box.innerHTML = '<button class="tg-btn" id="tgLinkBtn" type="button">Подключить Telegram</button>'; }
-    else { box.innerHTML = '<div class="tg-status off">Бот пока не запущен</div>'; }
+    var settingsBtn = u ? '<button class="btn-top tg-settings-btn" id="accSettingsBtn" type="button">Настройка</button>' : '';
+    if(u && u.tg_chat_id){
+      box.innerHTML = '<div class="tg-actions"><div class="tg-status" style="margin-top:0;flex:1">Telegram подключён ✓</div>' + settingsBtn + '</div>';
+      return;
+    }
+    if(state.cfg.bot_username){
+      box.innerHTML = '<div class="tg-actions"><button class="tg-btn" id="tgLinkBtn" type="button">Подключить Telegram</button>' + settingsBtn + '</div>';
+    } else {
+      box.innerHTML = '<div class="tg-actions"><div class="tg-status off" style="margin-top:0;flex:1">Бот пока не запущен</div>' + settingsBtn + '</div>';
+    }
   }
   async function connectTelegram(){
     var btn = $('#tgLinkBtn');
@@ -768,7 +766,6 @@ button{font-family:inherit}
   }
 
   $('#themeSelect').addEventListener('change', function(e){ applyTheme(e.target.value); });
-  $('#accSettingsBtn').addEventListener('click', openAccountSettingsSheet);
   $('#logoutBtn').addEventListener('click', async function(){
     stopPolling(); closeModal(true);
     try { await api('/api/logout', { method: 'POST' }); } catch(e){}
@@ -795,7 +792,10 @@ button{font-family:inherit}
     state.selectedIds = []; state.selectMode = false; await refresh(); updateBulkBar(); toast('Удалено');
   });
   $('#bulkDoneBtn').addEventListener('click', function(){ state.selectMode = false; state.selectedIds = []; renderShelf(true); updateBulkBar(); });
-  $('#side').addEventListener('click', function(e){ if(e.target.closest('#tgLinkBtn')) connectTelegram(); });
+  $('#side').addEventListener('click', function(e){
+    if(e.target.closest('#tgLinkBtn')) connectTelegram();
+    if(e.target.closest('#accSettingsBtn')) openAccountSettingsSheet();
+  });
   tabsEl.addEventListener('click', function(e){
     var tab = e.target.closest('.tab');
     if(!tab) return;
