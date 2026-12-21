@@ -280,8 +280,7 @@ button{font-family:inherit}
       <div class="account-box" id="accountBox" hidden>
         <div class="acc-row"><span>Логин</span><b id="accLogin">—</b></div>
         <div class="acc-actions">
-          <button class="btn-top" id="accPassBtn" type="button">Сменить пароль</button>
-          <button class="btn-top danger" id="accDeleteBtn" type="button">Удалить аккаунт</button>
+          <button class="btn-top" id="accSettingsBtn" type="button">Настройка</button>
         </div>
       </div>
     </aside>
@@ -680,28 +679,29 @@ button{font-family:inherit}
     lastFocus = null;
   }
 
-  function openPasswordSheet(){
+  function openAccountSettingsSheet(){
     managerOpen = false; modalId = null; sheet.className = 'sheet edit-sheet';
+    var curLogin = (state.user && state.user.username) ? state.user.username : '';
     sheet.innerHTML =
       '<button class="ov-close" type="button" id="ovClose">✕</button>' +
-      '<h2 class="mgr-title">Сменить пароль</h2>' +
-      '<form id="passForm" class="edit-form">' +
+      '<h2 class="mgr-title">Учётная запись</h2>' +
+      '<form id="accLoginForm" class="edit-form">' +
+        '<label>Логин (латиница, 3–24 символа)<input id="newLogin" pattern="[A-Za-z0-9_-]{3,24}" value="' + esc(curLogin) + '" required></label>' +
+        '<div class="edit-actions"><button class="btn" type="submit">Сохранить логин</button></div>' +
+      '</form>' +
+      '<form id="passForm" class="edit-form" style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--line-soft)">' +
         '<label>Текущий пароль<input id="curPass" type="password" required></label>' +
         '<label>Новый пароль<input id="newPass" type="password" minlength="6" required></label>' +
         '<label>Новый пароль ещё раз<input id="newPass2" type="password" minlength="6" required></label>' +
-        '<div class="edit-actions"><button class="btn" type="submit">Сохранить</button><button class="btn ghost" type="button" id="ovClose2">Отмена</button></div>' +
-      '</form>';
-    overlay.hidden = false;
-  }
-  function openDeleteAccountSheet(){
-    managerOpen = false; modalId = null; sheet.className = 'sheet edit-sheet';
-    sheet.innerHTML =
-      '<button class="ov-close" type="button" id="ovClose">✕</button>' +
-      '<h2 class="mgr-title">Удалить аккаунт</h2>' +
-      '<p class="ov-meta">Все полки и карточки будут удалены безвозвратно.</p>' +
-      '<form id="delAccForm" class="edit-form" style="margin-top:12px">' +
-        '<label>Подтвердите паролем<input id="delAccPass" type="password" required></label>' +
-        '<div class="edit-actions"><button class="btn danger" type="submit">Удалить навсегда</button><button class="btn ghost" type="button" id="ovClose2">Отмена</button></div>' +
+        '<div class="edit-actions"><button class="btn" type="submit">Сменить пароль</button></div>' +
+      '</form>' +
+      '<div class="edit-actions" style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--line-soft)">' +
+        '<button class="btn ghost" type="button" id="accLogoutAllBtn">Выйти со всех устройств</button>' +
+      '</div>' +
+      '<form id="delAccForm" class="edit-form" style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--line-soft)">' +
+        '<p class="ov-meta">Все полки и карточки будут удалены безвозвратно.</p>' +
+        '<label>Подтвердите паролем для удаления<input id="delAccPass" type="password" required></label>' +
+        '<div class="edit-actions"><button class="btn danger" type="submit">Удалить аккаунт</button><button class="btn ghost" type="button" id="ovClose2">Закрыть</button></div>' +
       '</form>';
     overlay.hidden = false;
   }
@@ -768,8 +768,7 @@ button{font-family:inherit}
   }
 
   $('#themeSelect').addEventListener('change', function(e){ applyTheme(e.target.value); });
-  $('#accPassBtn').addEventListener('click', openPasswordSheet);
-  $('#accDeleteBtn').addEventListener('click', openDeleteAccountSheet);
+  $('#accSettingsBtn').addEventListener('click', openAccountSettingsSheet);
   $('#logoutBtn').addEventListener('click', async function(){
     stopPolling(); closeModal(true);
     try { await api('/api/logout', { method: 'POST' }); } catch(e){}
@@ -840,6 +839,11 @@ button{font-family:inherit}
     }
     if(e.target.closest('#ovEdit') && modalId != null) openEdit(modalId);
     if(e.target.closest('#ovRemove') && modalId != null) await removeItem(modalId);
+    if(e.target.closest('#accLogoutAllBtn')){
+      await api('/api/account/sessions/revoke', { method: 'POST' });
+      stopPolling(); closeModal(true); state.user = null; applyUserUI();
+      showGate('Сессии сброшены — войдите снова.');
+    } 
   });
   sheet.addEventListener('change', async function(e){
     if(!managerOpen && e.target && e.target.id === 'ovShelf' && modalId != null){
@@ -865,6 +869,15 @@ button{font-family:inherit}
       } else if(id === 'delAccForm'){
         await api('/api/account', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('#delAccPass').value }) });
         stopPolling(); closeModal(true); state.user = null; applyUserUI(); showGate('Аккаунт удалён');
+      } else if(id === 'accLoginForm'){
+        var nextLogin = ($('#newLogin').value || '').trim();
+        var rLogin = await api('/api/account/username', {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: nextLogin })
+        });
+        if(rLogin && rLogin.user) state.user = rLogin.user;
+        applyUserUI();
+        toast('Логин обновлён');
       }
     } catch(err){ toast(err.message || 'Ошибка'); }
   });
