@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import time
+import asyncio
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -42,6 +43,16 @@ BTN_YT = '▶️ YouTube'
 BTN_CANCEL = '❌ Отмена'
 TTL_SEC = 600.0
 FLOW = {}
+CHAT_LOCKS = {}
+
+
+def _chat_lock(chat_id):
+    lock = CHAT_LOCKS.get(chat_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        CHAT_LOCKS[chat_id] = lock
+    return lock
+
 
 
 def _main_kb():
@@ -162,6 +173,13 @@ def _draft_kb(item_id):
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text='✅ Подтвердить', callback_data=f'approve:{item_id}')],
         [
+            InlineKeyboardButton(text='🎬', callback_data=f'setkind:{item_id}:movie'),
+            InlineKeyboardButton(text='📺', callback_data=f'setkind:{item_id}:series'),
+            InlineKeyboardButton(text='🎮', callback_data=f'setkind:{item_id}:game'),
+            InlineKeyboardButton(text='🛒', callback_data=f'setkind:{item_id}:product'),
+            InlineKeyboardButton(text='▶️', callback_data=f'setkind:{item_id}:video'),
+        ],
+        [
             InlineKeyboardButton(text='✏️ Редактировать', callback_data=f'edit:{item_id}'),
             InlineKeyboardButton(text='✖️ Отменить', callback_data=f'delete:{item_id}'),
         ],
@@ -185,7 +203,15 @@ def _shelf_kb(item_id, shelves):
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def _prune_flow():
+    now = time.monotonic()
+    expired = [k for k, v in FLOW.items() if now > v.get('expires_at', 0)]
+    for k in expired:
+        FLOW.pop(k, None)
+
+
 def _get_flow(chat_id):
+    _prune_flow()
     st = FLOW.get(chat_id)
     if not st:
         return None
@@ -193,6 +219,7 @@ def _get_flow(chat_id):
         FLOW.pop(chat_id, None)
         return None
     return st
+
 
 
 def _set_flow(chat_id, **kwargs):
@@ -283,12 +310,25 @@ async def cmd_start(message: Message):
         reply_markup=_main_kb(),
     )
 
-
 @dp.message(Command('cancel'))
 async def cmd_cancel(message: Message):
     FLOW.pop(message.chat.id, None)
     await message.answer('Действие отменено.', reply_markup=_main_kb())
 
+@dp.message(Command('shelves'))
+async def cmd_shelves(message: Message):
+    user = await core.db_user_by_chat(message.chat.id)
+    if not user:
+        await message.answer(_link_hint())
+        return
+    shelves = await core.db_list_shelves(user['id'])
+    if not shelves:
+        await message.answer('Полок пока нет. Создайте их на сайте.', reply_markup=_main_kb())
+        return
+    lines = ['<b>Ваши полки:</b>']
+    for s in shelves:
+        lines.append(f"• {html.escape(str(s['name']))} — {int(s.get('item_count') or 0)}")
+    await message.answer('\n'.join(lines), reply_markup=_site_kb() or _main_kb())
 
 async def _create_draft_from_photo(message, file_id, hint, user, mode='media', existing_item_id=None, edit_msg_id=None):
     status = await message.answer('Собираю черновик карточки…')
@@ -455,7 +495,12 @@ async def on_media(message: Message):
         mode = 'media'
     caption = (message.caption or '').strip()
     if caption:
-        await _create_draft_from_photo(message, file.file_id, caption, user, mode=mode)
+        lock = _chat_lock(message.chat.id)
+        if lock.locked():
+            await message.answer('Уже разбираю предыдущий скриншот, подожди пару секунд.')
+            return
+        async with lock:
+            await _create_draft_from_photo(message, file.file_id, caption, user, mode=mode)
         return
     _set_flow(
         message.chat.id,
@@ -633,8 +678,35 @@ async def cb_edit(cq: CallbackQuery):
     except Exception as e:  # noqa: B902
         log.exception('edit callback failed')
         await cq.answer(f'Ошибка: {_short_err(e)}', show_alert=True)
-
-
+@dp.callback_query(F.data.startswith('setkind:'))
+async def cb_setkind(cq: CallbackQuery):
+    chat_id = cq.message.chat.id if cq.message else (cq.from_user.id if cq.from_user else 0)
+    user = await core.db_user_by_chat(chat_id)
+    if not user:
+        await cq.answer('Аккаунт не привязан', show_alert=True)
+        return
+    try:
+        _, sid, kind = cq.data.split(':')
+        item_id = int(sid)
+        if kind not in KIND_LABEL:
+            await cq.answer('Неверный тип', show_alert=True)
+            return
+        row = await core.db_get(item_id)
+        if not row or row['user_id'] != user['id']:
+            await cq.answer('Карточка не найдена', show_alert=True)
+            return
+        await core.db_update_item(item_id, user['id'], None, None, None, None, None, kind)
+        updated = await core.db_get(item_id)
+        cap = _caption_text(updated, draft=True)
+        if cq.message and hasattr(cq.message, 'edit_caption'):
+            try:
+                await cq.message.edit_caption(caption=cap, reply_markup=_draft_kb(item_id))
+            except Exception:  # noqa: B902
+                pass
+        await cq.answer(f'Тип: {KIND_LABEL[kind]}')
+    except Exception as e:  # noqa: B902
+        log.exception('setkind failed')
+        await cq.answer(f'Ошибка: {_short_err(e)}', show_alert=True)
 @dp.callback_query(F.data.startswith('confirm:'))
 async def cb_confirm(cq: CallbackQuery):
     chat_id = cq.message.chat.id if cq.message else (cq.from_user.id if cq.from_user else 0)
