@@ -108,6 +108,21 @@ button{font-family:inherit}
 .tg-status{margin-top:16px;text-align:center;font-size:12px;color:var(--sage);border:1px dashed var(--line);border-radius:11px;padding:10px 12px}
 .tg-status.off{color:var(--faint)}
 .shelf-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.grid-pick{display:inline-flex;gap:3px;background:var(--panel);border:1px solid var(--line);padding:3px;border-radius:999px;align-items:center}
+.grid-btn{border:0;background:transparent;color:var(--muted);font-family:var(--mono);font-size:11px;padding:5px 9px;border-radius:999px;cursor:pointer;transition:.16s}
+.grid-btn:hover{color:var(--ink)}
+.grid-btn.active{background:var(--ink);color:var(--bg)}
+
+.shelf.compact-grid .card{padding:6px;border-radius:10px 10px 5px 5px}
+.shelf.compact-grid .poster{border-radius:7px}
+.shelf.compact-grid .kind,.shelf.compact-grid .c-meta,.shelf.compact-grid .c-type{display:none}
+.shelf.compact-grid .c-title{font-size:12px;margin-top:6px;-webkit-line-clamp:1}
+.shelf.compact-grid .c-foot{margin-top:4px;gap:4px}
+.shelf.compact-grid .c-price,.shelf.compact-grid .c-rating,.shelf.compact-grid .c-src{font-size:10px}
+.shelf.compact-grid .slot{border-radius:10px;padding:8px;gap:6px}
+.shelf.compact-grid .slot .plus{width:28px;height:28px;font-size:16px}
+.shelf.compact-grid .slot span:last-child{font-size:10px}
+
 .shelf-search{flex:1 1 220px;min-width:170px;background:var(--panel);border:1px solid var(--line);border-radius:999px;color:var(--ink);font-size:12.5px;padding:8px 14px;outline:none;transition:.18s}
 .shelf-search:focus{border-color:var(--amber)}
 .shelf-select{background:var(--panel);border:1px solid var(--line);color:var(--ink);font-size:12px;padding:8px 12px;border-radius:999px;cursor:pointer;outline:none}
@@ -206,6 +221,17 @@ button{font-family:inherit}
 .shelf.select-mode .card.selected .sel-check{background:var(--amber);border-color:var(--amber);color:#1c1207}
 .bulk-bar{position:sticky;bottom:18px;z-index:40;margin:18px auto 0;max-width:760px;background:var(--panel);border:1px solid var(--amber);border-radius:16px;padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .bulk-info{font-size:13px}.bulk-info b{color:var(--amber);font-family:var(--mono)}.bulk-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.top-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:80;background:transparent;pointer-events:none;opacity:0;transition:opacity .2s}
+.top-progress.active{opacity:1}
+.top-progress-bar{height:100%;width:0;background:linear-gradient(90deg,var(--amber-deep),var(--amber));transition:width .2s ease}
+
+.job-progress{position:sticky;bottom:78px;z-index:45;max-width:520px;margin:12px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 14px;box-shadow:0 18px 34px -18px #000}
+.job-progress-head{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--ink);margin-bottom:7px}
+.job-progress-meta{font-family:var(--mono);font-size:11px;color:var(--amber)}
+.job-progress-track{height:6px;border-radius:999px;background:var(--bg);overflow:hidden;border:1px solid var(--line-soft)}
+.job-progress-fill{height:100%;width:0;background:var(--amber);transition:width .18s ease}
+
 </style>
 </head>
 <body>
@@ -308,6 +334,15 @@ button{font-family:inherit}
           <option value="price_asc">Цена: дешевле</option>
           <option value="price_desc">Цена: дороже</option>
         </select>
+        <div class="grid-pick" id="gridPick" role="group" aria-label="Карточек в ряд">
+          <button class="grid-btn active" type="button" data-cols="auto" title="Автоматически">Авто</button>
+          <button class="grid-btn" type="button" data-cols="3" title="3 в ряд">3</button>
+          <button class="grid-btn" type="button" data-cols="4" title="4 в ряд">4</button>
+          <button class="grid-btn" type="button" data-cols="5" title="5 в ряд">5</button>
+          <button class="grid-btn" type="button" data-cols="6" title="6 в ряд">6</button>
+          <button class="grid-btn" type="button" data-cols="8" title="8 в ряд">8</button>
+        </div>
+ 
       </div>
       <div class="shelf" id="shelf"></div>
       <div class="bulk-bar" id="bulkBar" hidden>
@@ -327,7 +362,25 @@ button{font-family:inherit}
 <div class="overlay" id="overlay" hidden>
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Карточка"></div>
 </div>
+<div class="top-progress" id="topProgress" aria-hidden="true">
+  <div class="top-progress-bar" id="topProgressBar"></div>
+</div>
+<div class="job-progress" id="jobProgress" hidden role="status" aria-live="polite">
+  <div class="job-progress-head">
+    <span id="jobProgressLabel">Выполняю…</span>
+    <span class="job-progress-meta" id="jobProgressMeta">0 / 0</span>
+  </div>
+  <div class="job-progress-track">
+    <div class="job-progress-fill" id="jobProgressFill"></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="top-progress" id="topProgress" aria-hidden="true"><div class="top-progress-bar" id="topProgressBar"></div></div>
+<div class="job-progress" id="jobProgress" hidden role="status" aria-live="polite">
+  <div class="job-progress-head"><span id="jobProgressLabel">Выполняю…</span><span class="job-progress-meta" id="jobProgressMeta">0 / 0</span></div>
+  <div class="job-progress-track"><div class="job-progress-fill" id="jobProgressFill"></div></div>
+</div>
+
 <script>
 (function(){
   'use strict';
@@ -343,7 +396,11 @@ button{font-family:inherit}
     user: null, items: [], shelves: [], filter: 'all',
     kindFilter: 'all', sortBy: 'new', search: '',
     cfg: { bot_username: '' }, pollTimer: null, lastDataSig: null,
-    selectMode: false, selectedIds: []
+    selectMode: false, selectedIds: [],
+    gridCols: (function(){
+      try { var v = localStorage.getItem('polka_grid_cols'); return ['auto','3','4','5','6','8'].indexOf(v) >= 0 ? v : 'auto'; }
+      catch(e){ return 'auto'; }
+    })()
   };
   var modalId = null, managerOpen = false, lastFocus = null, toastTimer = null;
   var $ = function(s, r){ return (r || document).querySelector(s); };
@@ -630,10 +687,30 @@ button{font-family:inherit}
     if(delBtn) delBtn.disabled = state.selectedIds.length === 0;
     if(mvBtn) mvBtn.disabled = state.selectedIds.length === 0 || !state.shelves.length;
   }
+  function syncGridPick(){
+    $$('#gridPick .grid-btn').forEach(function(btn){
+      btn.classList.toggle('active', btn.dataset.cols === state.gridCols);
+    });
+  }
+
+  function resolveCols(containerWidth){
+    if(state.gridCols !== 'auto'){
+      var fixed = parseInt(state.gridCols, 10);
+      if(containerWidth <= 520) return Math.min(fixed, 3);
+      if(containerWidth <= 760) return Math.min(fixed, 4);
+      return fixed;
+    }
+    return Math.max(1, Math.min(4, Math.floor((containerWidth + 16) / 172)));
+  }
+
   function renderShelf(preserveScroll){
     var keepY = preserveScroll ? window.scrollY : null;
     var items = visibleItems();
     shelfEl.innerHTML = '';
+    syncGridPick();
+    var w = shelfEl.clientWidth || 620;
+    var cols = resolveCols(w);
+    shelfEl.classList.toggle('compact-grid', cols >= 5);
     if(!items.length){
       var row0 = document.createElement('div');
       row0.className = 'shelf-row';
@@ -642,8 +719,7 @@ button{font-family:inherit}
       if(keepY != null) window.scrollTo(0, keepY);
       return;
     }
-    var w = shelfEl.clientWidth || 620;
-    var cols = Math.max(1, Math.min(4, Math.floor((w + 16) / 172)));
+    var gap = cols >= 6 ? 10 : (cols >= 5 ? 12 : 18);
     for(var i = 0; i < items.length; i += cols){
       var chunk = items.slice(i, i + cols);
       var last = i + cols >= items.length;
@@ -651,14 +727,45 @@ button{font-family:inherit}
       row.className = 'shelf-row';
       var cells = chunk.map(cardHTML).join('');
       if(last && chunk.length < cols) cells += slotHTML();
-      row.innerHTML = '<div class="cards" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + cells + '</div><div class="plank"></div>';
+      row.innerHTML = '<div class="cards" style="gap:' + gap + 'px;grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + cells + '</div><div class="plank"></div>';
       shelfEl.appendChild(row);
     }
     wireImages(shelfEl);
     if(keepY != null) window.scrollTo(0, keepY);
   }
-  function renderAll(){ renderTabs(); renderShelf(false); }
 
+  function renderAll(){ renderTabs(); renderShelf(false); }
+  function syncGridPick(){
+    $$('#gridPick .grid-btn').forEach(function(btn){ btn.classList.toggle('active', btn.dataset.cols === state.gridCols); });
+  }
+  function resolveCols(w){
+    if(state.gridCols !== 'auto'){
+      var n = parseInt(state.gridCols, 10);
+      if(w <= 520) return Math.min(n, 3);
+      if(w <= 760) return Math.min(n, 4);
+      return n;
+    }
+    return Math.max(1, Math.min(4, Math.floor((w + 16) / 172)));
+  }
+  var topProgEl = $('#topProgress'), topProgBar = $('#topProgressBar');
+  var jobProgEl = $('#jobProgress'), jobProgLabel = $('#jobProgressLabel'), jobProgMeta = $('#jobProgressMeta'), jobProgFill = $('#jobProgressFill');
+  var topProgTimer = null;
+  function startTopProgress(){
+    if(!topProgEl || !topProgBar) return;
+    clearTimeout(topProgTimer); topProgEl.classList.add('active'); topProgBar.style.width = '28%';
+    topProgTimer = setTimeout(function(){ topProgBar.style.width = '72%'; }, 450);
+  }
+  function finishTopProgress(){
+    if(!topProgEl || !topProgBar) return;
+    clearTimeout(topProgTimer); topProgBar.style.width = '100%';
+    topProgTimer = setTimeout(function(){ topProgEl.classList.remove('active'); topProgBar.style.width = '0%'; }, 240);
+  }
+  function showJobProgress(label, done, total){
+    if(!jobProgEl) return;
+    var pct = Math.max(0, Math.min(100, Math.round((done / Math.max(1, total || 1)) * 100)));
+    jobProgEl.hidden = false; jobProgLabel.textContent = label; jobProgMeta.textContent = done + ' / ' + total + ' (' + pct + '%)'; jobProgFill.style.width = pct + '%';
+  }
+  function hideJobProgress(){ if(jobProgEl){ jobProgEl.hidden = true; jobProgFill.style.width = '0%'; } }
   async function refresh(){
     if(!state.user) return;
     try {
@@ -857,9 +964,23 @@ button{font-family:inherit}
     state.kindFilter = e.target.value || 'all';
     renderShelf(false);
   });
+    $('#gridPick').addEventListener('click', function(e){
+    var btn = e.target.closest('.grid-btn');
+    if(!btn) return;
+    state.gridCols = btn.dataset.cols || 'auto';
+    try { localStorage.setItem('polka_grid_cols', state.gridCols); } catch(err){}
+    renderShelf(true);
+  });
   $('#sortSelect').addEventListener('change', function(e){
     state.sortBy = e.target.value || 'new';
     renderShelf(false);
+  });
+  $('#gridPick').addEventListener('click', function(e){
+    var btn = e.target.closest('.grid-btn');
+    if(!btn) return;
+    state.gridCols = btn.dataset.cols || 'auto';
+    try { localStorage.setItem('polka_grid_cols', state.gridCols); } catch(err){}
+    renderShelf(true);
   });
   $('#bulkMoveBtn').addEventListener('click', async function(){
     var sel = $('#bulkShelfSelect');
