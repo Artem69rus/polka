@@ -556,9 +556,18 @@ async def db_delete_shelf(sid, user_id):
         await con.execute('delete from shelves where id=$1 and user_id=$2', sid, user_id)
         return moved, (target['name'] if target else None)
     return await with_db(op)
-    
+ 
 async def db_update_password(user_id, pass_hash):
     await with_db(lambda con: con.execute('update users set pass_hash=$2 where id=$1', user_id, pass_hash))
+
+
+async def db_update_username(user_id, username):
+    await with_db(lambda con: con.execute('update users set username=$2 where id=$1', user_id, username))
+
+
+async def db_revoke_user_sessions(user_id):
+    await with_db(lambda con: con.execute('delete from sessions where user_id=$1', user_id))
+
 
 async def db_delete_user(user_id):
     async def op(con):
@@ -567,6 +576,7 @@ async def db_delete_user(user_id):
         await con.execute('delete from shelves where user_id=$1', user_id)
         await con.execute('delete from users where id=$1', user_id)
     return await with_db(op)
+
 
 async def db_cleanup():
     try:
@@ -1883,7 +1893,17 @@ class ItemPatch(BaseModel):
     overview: str | None = None
     price: str | None = None
     kind: str | None = None
-    
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+class AccountDelete(BaseModel):
+    password: str
+
+class UsernameChange(BaseModel):
+    username: str
+
 class PasswordChange(BaseModel):
     current_password: str
     new_password: str
@@ -2011,6 +2031,48 @@ async def api_logout(request: Request, response: Response, user: dict = Depends(
     response.delete_cookie(SESSION_COOKIE, path='/')
     await db_log(user['id'], user['username'], 'logout', '', client_ip(request))
     return {'ok': True}
+@app.patch('/api/account/username')
+async def api_change_username(body: UsernameChange, request: Request, user: dict = Depends(current_user)):
+    name = (body.username or '').strip()
+    if not USER_RE.match(name):
+        raise HTTPException(status_code=400, detail='Логин: латиница, цифры, _ или -, 3–24 символа')
+    existing = await db_user_by_username(name)
+    if existing and existing['id'] != user['id']:
+        raise HTTPException(status_code=409, detail='Логин уже занят')
+    await db_update_username(user['id'], name)
+    await db_log(user['id'], name, 'username_changed', '', client_ip(request))
+    updated = dict(user)
+    updated['username'] = name
+    return {'ok': True, 'user': updated}
+
+@app.post('/api/account/password')
+async def api_change_password(body: PasswordChange, request: Request, user: dict = Depends(current_user)):
+    row = await db_user_by_username(user['username'])
+    if not row or not verify_password(body.current_password or '', row['pass_hash']):
+        raise HTTPException(status_code=400, detail='Неверный текущий пароль')
+    new_pw = body.new_password or ''
+    if len(new_pw) < 6 or len(new_pw) > 128:
+        raise HTTPException(status_code=400, detail='Новый пароль: от 6 до 128 символов')
+    await db_update_password(user['id'], hash_password(new_pw))
+    await db_log(user['id'], user['username'], 'password_changed', '', client_ip(request))
+    return {'ok': True}
+
+@app.post('/api/account/sessions/revoke')
+async def api_revoke_sessions(request: Request, response: Response, user: dict = Depends(current_user)):
+    await with_db(lambda con: con.execute('delete from sessions where user_id=$1', user['id']))
+    await db_log(user['id'], user['username'], 'sessions_revoked', '', client_ip(request))
+    response.delete_cookie(SESSION_COOKIE, path='/')
+    return {'ok': True}
+
+@app.delete('/api/account')
+async def api_delete_account(body: AccountDelete, request: Request, response: Response, user: dict = Depends(current_user)):
+    row = await db_user_by_username(user['username'])
+    if not row or not verify_password(body.password or '', row['pass_hash']):
+        raise HTTPException(status_code=400, detail='Неверный пароль')
+    await db_log(user['id'], user['username'], 'account_deleted', '', client_ip(request))
+    await db_delete_user(user['id'])
+    response.delete_cookie(SESSION_COOKIE, path='/')
+    return {'ok': True}
 
 @app.post('/api/account/password')
 async def api_change_password(body: PasswordChange, request: Request, user: dict = Depends(current_user)):
@@ -2116,7 +2178,7 @@ async def api_shot(item_id: int, user: dict = Depends(current_user)):
     return Response(content=bytes(row['shot']), media_type='image/jpeg', headers={'Cache-Control': 'private, max-age=3600'})
 
 
-@app.patch('/api/items/{item_id}')
+('/api/items/{item_id}')
 async def api_patch(item_id: int, body: ItemPatch, request: Request, user: dict = Depends(current_user)):
     row = await db_get(item_id)
     if not row or row['user_id'] != user['id']:
@@ -2183,7 +2245,7 @@ async def api_shelf_add(body: ShelfName, request: Request, user: dict = Depends(
     return {'shelf': {'id': row['id'], 'name': row['name'], 'position': row['position'], 'count': 0}}
 
 
-@app.patch('/api/shelves/{sid}')
+('/api/shelves/{sid}')
 async def api_shelf_rename(sid: int, body: ShelfName, request: Request, user: dict = Depends(current_user)):
     name = _clean_shelf_name(body.name)
     old = await db_shelf_get(sid, user['id'])
