@@ -2178,7 +2178,7 @@ async def api_shot(item_id: int, user: dict = Depends(current_user)):
     return Response(content=bytes(row['shot']), media_type='image/jpeg', headers={'Cache-Control': 'private, max-age=3600'})
 
 
-('/api/items/{item_id}')
+@app.patch('/api/items/{item_id}')
 async def api_patch(item_id: int, body: ItemPatch, request: Request, user: dict = Depends(current_user)):
     row = await db_get(item_id)
     if not row or row['user_id'] != user['id']:
@@ -2245,7 +2245,7 @@ async def api_shelf_add(body: ShelfName, request: Request, user: dict = Depends(
     return {'shelf': {'id': row['id'], 'name': row['name'], 'position': row['position'], 'count': 0}}
 
 
-('/api/shelves/{sid}')
+@app.patch('/api/shelves/{sid}')
 async def api_shelf_rename(sid: int, body: ShelfName, request: Request, user: dict = Depends(current_user)):
     name = _clean_shelf_name(body.name)
     old = await db_shelf_get(sid, user['id'])
