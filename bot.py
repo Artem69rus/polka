@@ -209,18 +209,9 @@ def _prune_flow():
     for k in expired:
         FLOW.pop(k, None)
 
-
 def _get_flow(chat_id):
     _prune_flow()
-    st = FLOW.get(chat_id)
-    if not st:
-        return None
-    if time.monotonic() > st.get('expires_at', 0):
-        FLOW.pop(chat_id, None)
-        return None
-    return st
-
-
+    return FLOW.get(chat_id)
 
 def _set_flow(chat_id, **kwargs):
     FLOW[chat_id] = {**kwargs, 'expires_at': time.monotonic() + TTL_SEC}
