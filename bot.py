@@ -54,7 +54,6 @@ def _chat_lock(chat_id):
     return lock
 
 
-
 def _main_kb():
     return ReplyKeyboardMarkup(
         keyboard=[
@@ -63,6 +62,16 @@ def _main_kb():
         ],
         resize_keyboard=True,
         input_field_placeholder='Скриншот, ссылка на товар или YouTube…',
+    )
+
+
+def _cancel_kb():
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text=BTN_CANCEL)],
+        ],
+        resize_keyboard=True,
+        input_field_placeholder='Напиши комментарий или нажми Отмена…',
     )
 
 
@@ -209,9 +218,11 @@ def _prune_flow():
     for k in expired:
         FLOW.pop(k, None)
 
+
 def _get_flow(chat_id):
     _prune_flow()
     return FLOW.get(chat_id)
+
 
 def _set_flow(chat_id, **kwargs):
     FLOW[chat_id] = {**kwargs, 'expires_at': time.monotonic() + TTL_SEC}
@@ -301,10 +312,12 @@ async def cmd_start(message: Message):
         reply_markup=_main_kb(),
     )
 
+
 @dp.message(Command('cancel'))
 async def cmd_cancel(message: Message):
     FLOW.pop(message.chat.id, None)
     await message.answer('Действие отменено.', reply_markup=_main_kb())
+
 
 @dp.message(Command('shelves'))
 async def cmd_shelves(message: Message):
@@ -320,6 +333,7 @@ async def cmd_shelves(message: Message):
     for s in shelves:
         lines.append(f"• {html.escape(str(s['name']))} — {int(s.get('item_count') or 0)}")
     await message.answer('\n'.join(lines), reply_markup=_site_kb() or _main_kb())
+
 
 async def _create_draft_from_photo(message, file_id, hint, user, mode='media', existing_item_id=None, edit_msg_id=None):
     status = await message.answer('Собираю черновик карточки…')
@@ -375,7 +389,7 @@ async def _create_draft_from_photo(message, file_id, hint, user, mode='media', e
         try:
             await status.edit_text(f'Не получилось собрать черновик: {err}')
         except Exception:  # noqa: B902
-            await message.answer('Не получилось собрать черновик.')
+            await message.answer('Не получилось собрать черновик.', reply_markup=_main_kb())
 
 
 async def _create_draft_from_url(message, url, hint_title, user):
@@ -416,7 +430,7 @@ async def _create_draft_from_url(message, url, hint_title, user):
         try:
             await status.edit_text(f'Не получилось обработать ссылку: {err}')
         except Exception:  # noqa: B902
-            await message.answer('Не получилось обработать ссылку.')
+            await message.answer('Не получилось обработать ссылку.', reply_markup=_main_kb())
 
 
 async def _create_draft_from_youtube(message, url, hint_title, user, existing_item_id=None, edit_msg_id=None):
@@ -465,7 +479,7 @@ async def _create_draft_from_youtube(message, url, hint_title, user, existing_it
         try:
             await status.edit_text(f'Не получилось обработать ссылку YouTube: {err}')
         except Exception:  # noqa: B902
-            await message.answer('Не получилось обработать ссылку YouTube.')
+            await message.answer('Не получилось обработать ссылку YouTube.', reply_markup=_main_kb())
 
 
 @dp.message(F.photo | F.document)
@@ -504,7 +518,7 @@ async def on_media(message: Message):
     await message.answer(
         'Скриншот подгрузил. Напиши короткий комментарий (например: <code>Болтун</code>) '
         'или отправь <code>-</code>, чтобы определить без подсказки.',
-        reply_markup=_main_kb(),
+        reply_markup=_cancel_kb(),
     )
 
 
@@ -544,7 +558,7 @@ async def on_text(message: Message):
             await message.answer(
                 'Ссылка на YouTube принята. Напиши подпись/название для полки (например: <code>Рецепт пасты</code>) '
                 'или отправь <code>-</code>, чтобы взять название с видео.',
-                reply_markup=_main_kb(),
+                reply_markup=_cancel_kb(),
             )
         return
     if url and core.is_marketplace_url(url):
@@ -564,7 +578,7 @@ async def on_text(message: Message):
         row = await core.db_get(st['item_id'])
         if not row or row['user_id'] != user['id']:
             FLOW.pop(message.chat.id, None)
-            await message.answer('Черновик не найден.')
+            await message.answer('Черновик не найден.', reply_markup=_main_kb())
             return
         if row['kind'] == 'video' and row['source_url']:
             await _create_draft_from_youtube(
@@ -575,6 +589,7 @@ async def on_text(message: Message):
                 existing_item_id=row['id'],
                 edit_msg_id=st.get('card_message_id'),
             )
+            await message.answer('Правки применил:', reply_markup=_main_kb())
             return
         raw_shot = row['shot'] or row['fallback']
         if raw_shot:
@@ -598,6 +613,7 @@ async def on_text(message: Message):
                 await status.delete()
             except Exception:  # noqa: B902
                 pass
+            await message.answer('Правки применил:', reply_markup=_main_kb())
         return
     await message.answer('Выбери режим внизу или пришли скриншот / ссылку на товар или YouTube.', reply_markup=_main_kb())
 
@@ -665,10 +681,12 @@ async def cb_edit(cq: CallbackQuery):
                 if row['kind'] == 'video'
                 else 'Напиши название, тип или комментарий для пересборки (например: <code>сериал Болтун</code>).'
             )
-            await cq.message.reply(prompt)
+            await cq.message.reply(prompt, reply_markup=_cancel_kb())
     except Exception as e:  # noqa: B902
         log.exception('edit callback failed')
         await cq.answer(f'Ошибка: {_short_err(e)}', show_alert=True)
+
+
 @dp.callback_query(F.data.startswith('setkind:'))
 async def cb_setkind(cq: CallbackQuery):
     chat_id = cq.message.chat.id if cq.message else (cq.from_user.id if cq.from_user else 0)
@@ -698,6 +716,8 @@ async def cb_setkind(cq: CallbackQuery):
     except Exception as e:  # noqa: B902
         log.exception('setkind failed')
         await cq.answer(f'Ошибка: {_short_err(e)}', show_alert=True)
+
+
 @dp.callback_query(F.data.startswith('confirm:'))
 async def cb_confirm(cq: CallbackQuery):
     chat_id = cq.message.chat.id if cq.message else (cq.from_user.id if cq.from_user else 0)
