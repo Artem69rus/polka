@@ -75,6 +75,22 @@ def _cancel_kb():
     )
 
 
+async def _restore_main_kb(chat_id, text=None):
+    try:
+        msg = await bot.send_message(
+            chat_id=chat_id,
+            text=text or 'Выбери режим внизу.',
+            reply_markup=_main_kb(),
+        )
+        if text is None:
+            try:
+                await bot.delete_message(chat_id=chat_id, message_id=msg.message_id)
+            except Exception:  # noqa: B902
+                pass
+    except Exception as e:  # noqa: B902
+        log.warning('restore main kb failed chat=%s: %s', chat_id, e)
+
+
 def _link_hint():
     if core.SITE_URL:
         return f'Аккаунт не привязан. Откройте {core.SITE_URL}, войдите и нажмите «Подключить Telegram».'
@@ -748,6 +764,8 @@ async def cb_confirm(cq: CallbackQuery):
             await cq.message.edit_text(f'✓ На полке «{label}»', reply_markup=_site_kb() or EMPTY_KB)
         await core.db_log(user['id'], user['username'], 'item_added', f"{row['title'] or ''} -> {label}", '')
         await cq.answer(f'Добавлено на полку «{label}»')
+        if chat_id:
+            await _restore_main_kb(chat_id, text=f'✓ На полке «{label}». Выбери режим внизу.')
     except Exception as e:  # noqa: B902
         log.exception('confirm failed')
         await cq.answer(f'Ошибка: {_short_err(e)}', show_alert=True)
@@ -780,6 +798,8 @@ async def cb_delete(cq: CallbackQuery):
                 except Exception:  # noqa: B902
                     pass
         await cq.answer('Отменено')
+        if chat_id:
+            await _restore_main_kb(chat_id, text='Черновик отменён. Выбери режим внизу.')
     except Exception as e:  # noqa: B902
         log.exception('delete failed')
         await cq.answer(f'Ошибка: {_short_err(e)}', show_alert=True)
