@@ -10,6 +10,7 @@ import logging
 import re
 import time
 
+import httpx
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -259,6 +260,46 @@ def _short_err(exc):
     return msg[:160] if msg else 'Ошибка'
 
 
+async def ai_describe_instagram_url(url, hint_title='', current_title='', current_overview=''):
+    if not core.GEMINI_API_KEY:
+        return None
+    info = core.extract_instagram_info(url) or {'kind': 'post', 'shortcode': '', 'canonical_url': url}
+    prompt = (
+        'Пользователь сохраняет ссылку из Instagram в приложение «Полка», но Instagram закрыл доступ с сервера и вернул пустую страницу.\n'
+        'Сформируй краткое, аккуратное описание и при необходимости уточнённое название на русском языке (1-2 предложения), '
+        'не выдумывая несуществующих фактов.\n'
+        'Верни ТОЛЬКО JSON-объект без markdown: {"title":"...","overview":"..."}\n'
+        f'URL: {info.get("canonical_url") or url}\n'
+        f'Тип: {info.get("kind") or "post"}\n'
+        f'Подсказка пользователя: {(hint_title or "").strip() or "(пусто)"}\n'
+        f'Текущий заголовок: {(current_title or "").strip() or "(пусто)"}\n'
+        f'Текущее описание: {(current_overview or "").strip() or "(пусто)"}'
+    )
+    api_url = f'https://generativelanguage.googleapis.com/v1beta/models/{core.GEMINI_MODEL}:generateContent'
+    payload = {
+        'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
+        'generationConfig': {'temperature': 0.25, 'responseMimeType': 'application/json'},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=25) as http:
+            r = await http.post(api_url, params={'key': core.GEMINI_API_KEY}, json=payload)
+            if r.status_code != 200:
+                log.warning('gemini ig fallback %s: %s', r.status_code, r.text[:250])
+                return None
+            data = r.json()
+            parts = (((data.get('candidates') or [{}])[0].get('content') or {}).get('parts') or [])
+            raw_text = ''.join(p.get('text') or '' for p in parts)
+            obj = json.loads(core._strip_json(raw_text))
+            title = re.sub(r'\s+', ' ', str(obj.get('title') or '')).strip()[:120]
+            overview = re.sub(r'\s+', ' ', str(obj.get('overview') or '')).strip()[:600]
+            if not title and not overview:
+                return None
+            return {'title': title, 'overview': overview}
+    except Exception as e:  # noqa: B902
+        log.warning('gemini ig fallback failed: %s', e)
+        return None
+
+
 async def _send_or_edit_card(message, chat_id, preview_bytes, cap_html, kb, edit_msg_id=None):
     plain_cap = _strip_html_tags(cap_html)[:1024]
     if edit_msg_id:
@@ -504,6 +545,31 @@ async def _create_draft_from_instagram(message, url, hint_title, user, existing_
     status = await message.answer('Загружаю ссылку из Instagram...')
     try:
         result = await core.recognize_instagram_url(url, hint_title=hint_title)
+        raw_ov = (result.get('overview') or '').strip()
+        is_empty_page = (not result.get('cover')) and (raw_ov.startswith('Ссылка:') or not raw_ov)
+        if is_empty_page and core.GEMINI_API_KEY:
+            try:
+                await status.edit_text('Instagram закрыл страницу — уточняю описание через ИИ...')
+            except Exception:  # noqa: B902
+                pass
+            ai_info = await ai_describe_instagram_url(
+                url,
+                hint_title=hint_title,
+                current_title=result.get('title') or '',
+                current_overview=raw_ov,
+            )
+            if ai_info:
+                if ai_info.get('title') and not (hint_title or '').strip():
+                    result['title'] = ai_info['title']
+                if ai_info.get('overview'):
+                    result['overview'] = ai_info['overview']
+                result['source_label'] = 'Instagram + ИИ'
+                result['facts'] = list(result.get('facts') or []) + [['Описание', 'ИИ']]
+                result['fallback'] = core.make_text_fallback(
+                    result.get('title') or 'Instagram',
+                    subtitle=result.get('subtitle') or 'Instagram',
+                )
+
         shelves = await core.db_list_shelves(user['id'])
         default_shelf_id = int(shelves[0]['id']) if shelves else None
         if existing_item_id:
@@ -792,7 +858,7 @@ async def cb_edit(cq: CallbackQuery):
         await cq.answer('Напиши правку следующим сообщением')
         if cq.message:
             prompt = (
-                'Напиши новое название или подпись для ссылки (описание сохранится).'
+                'Напиши новое название или подпись для ссылки (описание уточнится).'
                 if row['kind'] == 'video'
                 else 'Напиши название, тип или комментарий для пересборки (например: <code>сериал Болтун</code>).'
             )
