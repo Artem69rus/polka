@@ -9,6 +9,7 @@ import json
 import logging
 import re
 import time
+from urllib.parse import urlparse
 
 import httpx
 from aiogram import Bot, Dispatcher, F
@@ -48,6 +49,69 @@ BTN_CANCEL = 'Отмена'
 TTL_SEC = 600.0
 FLOW = {}
 CHAT_LOCKS = {}
+
+URL_RE = re.compile(r'https?://[^\s<>"]+', re.IGNORECASE)
+
+
+def _extract_url(text):
+    if hasattr(core, 'extract_first_url'):
+        try:
+            u = core.extract_first_url(text)
+            if u:
+                return u.strip().rstrip('.,);!?]')
+        except Exception:  # noqa: B902
+            pass
+    m = URL_RE.search(text or '')
+    return m.group(0).rstrip('.,);!?]') if m else ''
+
+
+def _is_instagram_url(url):
+    if not url:
+        return False
+    if hasattr(core, 'is_instagram_url'):
+        try:
+            if core.is_instagram_url(url):
+                return True
+        except Exception:  # noqa: B902
+            pass
+    try:
+        host = (urlparse(url).netloc or '').lower()
+        host = host.split(':', 1)[0]
+        return host in {'instagram.com', 'www.instagram.com', 'm.instagram.com', 'instagr.am', 'www.instagr.am'}
+    except Exception:  # noqa: B902
+        return 'instagram.com' in (url or '').lower()
+
+
+def _parse_instagram_fallback(url):
+    if hasattr(core, 'extract_instagram_info'):
+        try:
+            info = core.extract_instagram_info(url)
+            if isinstance(info, dict):
+                return info
+        except Exception:  # noqa: B902
+            pass
+    parsed = urlparse(url)
+    parts = [p for p in (parsed.path or '').split('/') if p]
+    kind = 'post'
+    shortcode = ''
+    username = ''
+    if len(parts) >= 2 and parts[0] in {'reel', 'reels', 'p', 'tv'}:
+        kind = 'reel' if parts[0].startswith('reel') else parts[0]
+        shortcode = parts[1]
+    elif len(parts) >= 2 and parts[0] == 'stories':
+        kind = 'story'
+        username = parts[1]
+        shortcode = parts[2] if len(parts) >= 3 else ''
+    elif len(parts) >= 1:
+        kind = 'profile'
+        username = parts[0]
+    canonical = f'https://www.instagram.com{parsed.path}' if parsed.path else url
+    return {
+        'kind': kind,
+        'shortcode': shortcode,
+        'username': username,
+        'canonical_url': canonical,
+    }
 
 
 def _chat_lock(chat_id):
@@ -263,7 +327,7 @@ def _short_err(exc):
 async def ai_describe_instagram_url(url, hint_title='', current_title='', current_overview=''):
     if not core.GEMINI_API_KEY:
         return None
-    info = core.extract_instagram_info(url) or {'kind': 'post', 'shortcode': '', 'canonical_url': url}
+    info = _parse_instagram_fallback(url)
     prompt = (
         'Пользователь сохраняет ссылку из Instagram в приложение «Полка», но Instagram закрыл доступ с сервера и вернул пустую страницу.\n'
         'Сформируй краткое, аккуратное описание и при необходимости уточнённое название на русском языке (1-2 предложения), '
@@ -271,6 +335,7 @@ async def ai_describe_instagram_url(url, hint_title='', current_title='', curren
         'Верни ТОЛЬКО JSON-объект без markdown: {"title":"...","overview":"..."}\n'
         f'URL: {info.get("canonical_url") or url}\n'
         f'Тип: {info.get("kind") or "post"}\n'
+        f'Аккаунт: {info.get("username") or "(не указан)"}\n'
         f'Подсказка пользователя: {(hint_title or "").strip() or "(пусто)"}\n'
         f'Текущий заголовок: {(current_title or "").strip() or "(пусто)"}\n'
         f'Текущее описание: {(current_overview or "").strip() or "(пусто)"}'
@@ -369,7 +434,7 @@ async def cmd_start(message: Message):
         '• <b>Фильм / Сериал</b> — скриншот + подсказка -> черновик.\n'
         '• <b>Товар по ссылке</b> — ссылка на Ozon / WB / Я.Маркет -> черновик.\n'
         '• <b>YouTube</b> — ссылка на видео или Shorts -> название, описание и превью.\n'
-        '• <b>Instagram</b> — ссылка на пост, Reels или профиль -> черновик.',
+        '• <b>Instagram</b> — ссылка на пост, Reels, Stories или профиль -> черновик.',
         reply_markup=_main_kb(),
     )
 
@@ -544,7 +609,22 @@ async def _create_draft_from_youtube(message, url, hint_title, user, existing_it
 async def _create_draft_from_instagram(message, url, hint_title, user, existing_item_id=None, edit_msg_id=None):
     status = await message.answer('Загружаю ссылку из Instagram...')
     try:
-        result = await core.recognize_instagram_url(url, hint_title=hint_title)
+        if hasattr(core, 'recognize_instagram_url'):
+            result = await core.recognize_instagram_url(url, hint_title=hint_title)
+        else:
+            info = _parse_instagram_fallback(url)
+            title = (hint_title or '').strip() or info.get('username') or info.get('shortcode') or 'Instagram'
+            result = {
+                'kind': 'video',
+                'title': title,
+                'subtitle': f"Instagram · {info.get('kind') or 'post'}",
+                'conf': 50,
+                'source_url': url,
+                'source_label': 'Instagram',
+                'watch_links': [{'label': 'Instagram', 'url': url}],
+                'overview': f'Ссылка: {url}',
+                'fallback': core.make_text_fallback(title, subtitle='Instagram'),
+            }
         raw_ov = (result.get('overview') or '').strip()
         is_empty_page = (not result.get('cover')) and (raw_ov.startswith('Ссылка:') or not raw_ov)
         if is_empty_page and core.GEMINI_API_KEY:
@@ -680,13 +760,15 @@ async def on_text(message: Message):
         return
     if text == BTN_IG:
         _set_flow(message.chat.id, step='wait_ig_url', mode='instagram')
-        await message.answer('Режим: <b>Instagram</b>. Кинь ссылку на пост, Reels или профиль.', reply_markup=_main_kb())
+        await message.answer('Режим: <b>Instagram</b>. Кинь ссылку на пост, Reels, Stories или профиль.', reply_markup=_main_kb())
         return
     if text.startswith('/'):
         await message.answer('Используй кнопки внизу или /start, /cancel.', reply_markup=_main_kb())
         return
 
-    url = core.extract_first_url(text)
+    st = _get_flow(message.chat.id)
+    url = _extract_url(text)
+
     if url and core.is_youtube_url(url):
         hint_title = ' '.join(text.replace(url, '').split())[:140]
         if hint_title:
@@ -700,7 +782,8 @@ async def on_text(message: Message):
                 reply_markup=_cancel_kb(),
             )
         return
-    if url and core.is_instagram_url(url):
+
+    if url and _is_instagram_url(url):
         hint_title = ' '.join(text.replace(url, '').split())[:140]
         if hint_title:
             await _create_draft_from_instagram(message, url, hint_title, user)
@@ -712,12 +795,17 @@ async def on_text(message: Message):
                 reply_markup=_cancel_kb(),
             )
         return
+
+    if st and st.get('step') == 'wait_ig_url' and url:
+        hint_title = ' '.join(text.replace(url, '').split())[:140]
+        await _create_draft_from_instagram(message, url, hint_title, user)
+        return
+
     if url and core.is_marketplace_url(url):
         hint_title = ' '.join(text.replace(url, '').split())[:140]
         await _create_draft_from_url(message, url, hint_title, user)
         return
 
-    st = _get_flow(message.chat.id)
     if st and st.get('step') == 'wait_yt_caption' and st.get('url'):
         hint = '' if text == '-' else text
         await _create_draft_from_youtube(message, st['url'], hint, user)
@@ -737,7 +825,7 @@ async def on_text(message: Message):
             await message.answer('Черновик не найден.', reply_markup=_main_kb())
             return
         src_url = row['source_url'] or ''
-        if row['kind'] == 'video' and core.is_instagram_url(src_url):
+        if row['kind'] == 'video' and _is_instagram_url(src_url):
             await _create_draft_from_instagram(
                 message,
                 src_url,
