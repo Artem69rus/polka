@@ -6,7 +6,6 @@ import asyncio
 import io
 import logging
 import os
-import re
 from typing import Any, Dict, Optional
 
 from aiogram import Bot, Dispatcher, F, Router
@@ -119,16 +118,29 @@ def _kb_draft_actions(item_id: int, shelves: list) -> InlineKeyboardMarkup:
     rows = []
     cur = []
     for s in shelves[:6]:
-        cur.append(InlineKeyboardButton(text=f"На «{s['name']}»", callback_data=f"save:{item_id}:{s['id']}"))
+        cur.append(InlineKeyboardButton(text=s['name'], callback_data=f"save:{item_id}:{s['id']}"))
         if len(cur) == 2:
             rows.append(cur)
             cur = []
     if cur:
         rows.append(cur)
     rows.append([
-        InlineKeyboardButton(text='Комментарий / уточнить', callback_data=f'comment:{item_id}'),
+        InlineKeyboardButton(text='Редактировать', callback_data=f'comment:{item_id}'),
         InlineKeyboardButton(text='Удалить', callback_data=f'del:{item_id}'),
     ])
+    site = _site_url()
+    if site.startswith('https://'):
+        rows.append([InlineKeyboardButton(text='Открыть Полку', url=site)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _kb_saved_actions(item_id: int) -> InlineKeyboardMarkup:
+    rows = [
+        [
+            InlineKeyboardButton(text='Редактировать', callback_data=f'comment:{item_id}'),
+            InlineKeyboardButton(text='Удалить', callback_data=f'del:{item_id}'),
+        ]
+    ]
     site = _site_url()
     if site.startswith('https://'):
         rows.append([InlineKeyboardButton(text='Открыть Полку', url=site)])
@@ -145,7 +157,7 @@ def _format_mode_text(shelf_name: Optional[str], category: str) -> str:
 def _format_comment_text(shelf_name: Optional[str], category: str, draft_title: Optional[str]) -> str:
     shelf_part = f'Полка: «{app_mod.html.escape(shelf_name)}»\n' if shelf_name else ''
     cat_label = CATEGORY_LABELS.get(category, category)
-    title_part = f'Черновик: <b>{app_mod.html.escape(draft_title)}</b>\n' if draft_title else ''
+    title_part = f'Карточка: <b>{app_mod.html.escape(draft_title)}</b>\n' if draft_title else ''
     return (
         f'{shelf_part}'
         f'Режим: <b>{cat_label}</b>\n'
@@ -154,15 +166,21 @@ def _format_comment_text(shelf_name: Optional[str], category: str, draft_title: 
     )
 
 
-def _format_draft_caption(result: Dict[str, Any], shelf_name: Optional[str], category: Optional[str]) -> str:
+def _format_draft_caption(
+    result: Dict[str, Any],
+    shelf_name: Optional[str],
+    category: Optional[str],
+    saved_shelf: Optional[str] = None,
+) -> str:
     title = app_mod.html.escape(str(result.get('title') or 'Без названия'))
     subtitle = app_mod.html.escape(str(result.get('subtitle') or ''))
     overview = app_mod.html.escape(str(result.get('overview') or '')[:350])
     price = result.get('price')
     rating = result.get('rating')
     meta = []
-    if shelf_name:
-        meta.append(f'Полка: {app_mod.html.escape(shelf_name)}')
+    active_shelf = saved_shelf or shelf_name
+    if active_shelf:
+        meta.append(f'Полка: {app_mod.html.escape(active_shelf)}')
     if category and category in CATEGORY_LABELS:
         meta.append(f'Режим: {CATEGORY_LABELS[category]}')
     if rating:
@@ -174,6 +192,8 @@ def _format_draft_caption(result: Dict[str, Any], shelf_name: Optional[str], cat
         lines.append(subtitle)
     if meta:
         lines.append(' · '.join(meta))
+    if saved_shelf:
+        lines.append(f'✓ Сохранено в «{app_mod.html.escape(saved_shelf)}»')
     if overview:
         lines.append(f'\n{overview}')
     return '\n'.join(lines)[:1000]
@@ -199,7 +219,7 @@ async def _open_category_menu(message: Message, state: FSMContext, shelf_name: O
     resolved_shelf = shelf_name if shelf_name is not None else data.get('shelf_name')
     await state.set_state(BotFlow.choosing_category)
     await state.update_data(shelf_name=resolved_shelf, category=None, draft_id=None, draft_title=None)
-    prefix = f'На полке «{resolved_shelf}». ' if resolved_shelf else ''
+    prefix = f'Полка «{resolved_shelf}». ' if resolved_shelf else ''
     await message.answer(
         f'{prefix}Выберите категорию:',
         reply_markup=_kb_categories(include_cancel=True),
@@ -382,11 +402,30 @@ async def on_save_draft(callback: CallbackQuery, state: FSMContext) -> None:
     if not activated:
         await callback.answer('Не удалось сохранить', show_alert=True)
         return
-    await state.clear()
+    data = await state.get_data()
+    category = data.get('category')
+    shelf_name = activated['shelf_name']
+    await state.update_data(shelf_id=shelf_id, shelf_name=shelf_name, draft_id=item_id, draft_title=activated['title'])
     await callback.answer('Сохранено')
+
+    saved_kb = _kb_saved_actions(item_id)
+    row = await app_mod.db_get(item_id)
+    if row:
+        caption = _format_draft_caption(dict(row), shelf_name, category, saved_shelf=shelf_name)
+        try:
+            if callback.message.photo:
+                await callback.message.edit_caption(caption=caption, reply_markup=saved_kb)
+            else:
+                await callback.message.edit_text(text=caption, reply_markup=saved_kb)
+        except Exception:  # noqa: B902
+            await callback.message.edit_reply_markup(reply_markup=saved_kb)
+    else:
+        await callback.message.edit_reply_markup(reply_markup=saved_kb)
+
+    reply_kb = _kb_waiting_input(category) if category else _kb_categories(include_cancel=False)
     await callback.message.answer(
-        f"Сохранено на полку «{app_mod.html.escape(activated['shelf_name'])}»: <b>{app_mod.html.escape(activated['title'])}</b>",
-        reply_markup=_kb_categories(include_cancel=False),
+        f"Сохранено в «{app_mod.html.escape(shelf_name)}»: <b>{app_mod.html.escape(activated['title'])}</b>",
+        reply_markup=reply_kb,
     )
 
 
@@ -400,7 +439,11 @@ async def on_delete_draft(callback: CallbackQuery, state: FSMContext) -> None:
     await app_mod.db_delete(item_id, user['id'])
     await state.clear()
     await callback.answer('Удалено')
-    await callback.message.answer('Черновик удалён.', reply_markup=_kb_categories(include_cancel=False))
+    try:
+        await callback.message.delete()
+    except Exception:  # noqa: B902
+        await callback.message.edit_reply_markup(reply_markup=None)
+    await callback.message.answer('Удалено.', reply_markup=_kb_categories(include_cancel=False))
 
 
 @router.callback_query(F.data.startswith('comment:'))
@@ -412,7 +455,7 @@ async def on_comment_button(callback: CallbackQuery, state: FSMContext) -> None:
     item_id = int(callback.data.split(':', 1)[1])
     row = await app_mod.db_get(item_id)
     if not row or row['user_id'] != user['id']:
-        await callback.answer('Черновик не найден', show_alert=True)
+        await callback.answer('Карточка не найдена', show_alert=True)
         return
     await callback.answer()
     await _enter_comment_mode(callback.message, state, item_id=item_id, draft_title=row['title'])
@@ -428,11 +471,11 @@ async def on_comment_text(message: Message, state: FSMContext) -> None:
     item_id = data.get('draft_id')
     if not item_id:
         await state.set_state(BotFlow.waiting_input)
-        await message.answer('Черновик не найден. Пришлите скриншот или ссылку заново.')
+        await message.answer('Карточка не найдена. Пришлите скриншот или ссылку заново.')
         return
     row = await app_mod.db_get(int(item_id))
     if not row or row['user_id'] != user['id']:
-        await message.answer('Черновик не найден.')
+        await message.answer('Карточка не найдена.')
         return
     comment = (message.text or '').strip()
     wait_msg = await message.answer('Уточняю...')
@@ -459,9 +502,17 @@ async def on_comment_text(message: Message, state: FSMContext) -> None:
         await wait_msg.delete()
     except Exception:  # noqa: B902
         pass
-    shelves = await app_mod.db_list_shelves(user['id'])
-    caption = _format_draft_caption(res, data.get('shelf_name'), data.get('category'))
-    kb = _kb_draft_actions(int(item_id), shelves)
+    is_active = row['status'] == 'active'
+    shelf_name = data.get('shelf_name')
+    if is_active:
+        s_row = await app_mod.db_shelf_get(row['shelf_id'], user['id']) if row['shelf_id'] else None
+        saved_name = s_row['name'] if s_row else shelf_name
+        kb = _kb_saved_actions(int(item_id))
+        caption = _format_draft_caption(res, shelf_name, data.get('category'), saved_shelf=saved_name)
+    else:
+        shelves = await app_mod.db_list_shelves(user['id'])
+        kb = _kb_draft_actions(int(item_id), shelves)
+        caption = _format_draft_caption(res, shelf_name, data.get('category'))
     img = poster_bytes or res.get('fallback')
     if img:
         await message.answer_photo(
