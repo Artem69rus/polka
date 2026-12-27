@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Полка — скриншот / маркетплейс / YouTube -> черновик -> полка.
+Полка: скриншот / маркетплейс / YouTube / Instagram -> черновик -> полка.
 """
 import asyncio
 import base64
@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from urllib.parse import parse_qsl, quote_plus, urlencode, urljoin, urlparse, urlunparse
+
 import httpx
 
 try:
@@ -59,6 +60,25 @@ TMDB_BASE = 'https://api.themoviedb.org/3'
 TMDB_IMG = 'https://image.tmdb.org/t/p/w500'
 SESSION_COOKIE = 'polka_session'
 SESSION_DAYS = 30
+
+DEFAULT_RESULT = {
+    'kind': 'movie',
+    'title': 'Без названия',
+    'subtitle': '',
+    'overview': '',
+    'poster_url': None,
+    'cover': None,
+    'shot': None,
+    'fallback': None,
+    'source_label': '',
+    'source_url': None,
+    'facts': [],
+    'conf': 0,
+    'rating': None,
+    'price': None,
+    'buy_links': [],
+    'watch_links': [],
+}
 
 
 def _safe_external_url(url):
@@ -187,7 +207,11 @@ async def db_connect():
         raise RuntimeError('DATABASE_URL не задан')
     dsn, ssl = _clean_dsn(DATABASE_URL)
     DB['pool'] = await asyncpg.create_pool(
-        dsn=dsn, ssl=ssl, min_size=1, max_size=4, command_timeout=40,
+        dsn=dsn,
+        ssl=ssl,
+        min_size=1,
+        max_size=4,
+        command_timeout=40,
         max_inactive_connection_lifetime=60,
     )
     async with DB['pool'].acquire() as con:
@@ -198,8 +222,9 @@ async def db_connect():
         if not admin:
             first_password = SITE_PASSWORD or 'admin'
             admin_id = await con.fetchval(
-                'insert into users(username, pass_hash, is_admin) values($1, $2, true) returning id',
-                ADMIN_USERNAME, hash_password(first_password),
+                'insert into users (username, pass_hash, is_admin) values($1, $2, true) returning id',
+                ADMIN_USERNAME,
+                hash_password(first_password),
             )
             log.info('Создан администратор «%s»', ADMIN_USERNAME)
         else:
@@ -219,7 +244,8 @@ async def db_connect():
                 if not taken:
                     await con.execute(
                         'update users set tg_chat_id=$1 where id=$2 and tg_chat_id is null',
-                        owner_chat, admin_id,
+                        owner_chat,
+                        admin_id,
                     )
             except Exception:  # noqa: B902
                 pass
@@ -258,14 +284,16 @@ async def db_user_by_chat(chat_id):
 async def db_create_user(username, pass_hash):
     async def op(con):
         row = await con.fetchrow(
-            'insert into users(username, pass_hash, is_admin) values($1, $2, false) returning id, username',
-            username, pass_hash,
+            'insert into users (username, pass_hash, is_admin) values($1, $2, false) returning id, username',
+            username,
+            pass_hash,
         )
         await con.execute(
             "insert into shelves(user_id, name, position) values ($1, 'Посмотреть', 0), ($1, 'Купить', 1)",
             row['id'],
         )
         return row
+
     return await with_db(op)
 
 
@@ -280,9 +308,12 @@ async def db_link_user_by_code(code, chat_id):
             return None
         await con.execute('update users set tg_chat_id=null where tg_chat_id=$1', chat_id)
         await con.execute(
-            'update users set tg_chat_id=$1, link_code=null where id=$2', chat_id, user['id']
+            'update users set tg_chat_id=$1, link_code=null where id=$2',
+            chat_id,
+            user['id'],
         )
         return user
+
     return await with_db(op)
 
 
@@ -291,7 +322,11 @@ async def db_session_create(user_id, token_hash, expires, ip, ua):
         lambda con: con.execute(
             """insert into sessions(token_hash, user_id, expires_at, ip, user_agent)
                values($1, $2, $3, $4, $5)""",
-            token_hash, user_id, expires, ip, ua,
+            token_hash,
+            user_id,
+            expires,
+            ip,
+            ua,
         )
     )
 
@@ -321,7 +356,11 @@ async def db_log(user_id, username, action, detail='', ip=''):
         await with_db(
             lambda con: con.execute(
                 'insert into logs(user_id, username, action, detail, ip) values($1, $2, $3, $4, $5)',
-                user_id, username, action, (detail or '')[:500], (ip or '')[:64],
+                user_id,
+                username,
+                action,
+                (detail or '')[:500],
+                (ip or '')[:64],
             )
         )
     except Exception as e:  # noqa: B902
@@ -333,8 +372,7 @@ async def db_admin_users():
         lambda con: con.fetch(
             """select u.id, u.username, u.is_admin, u.created_at, u.last_login_at,
                       (u.tg_chat_id is not null) as tg_linked,
-                      (select count(*) from items i
-                        where i.user_id = u.id and i.status='active') as item_count
+                      (select count(*) from items i where i.user_id = u.id and i.status='active') as item_count
                from users u
                order by u.id"""
         )
@@ -354,16 +392,28 @@ async def db_create_item(d):
     row = await with_db(
         lambda con: con.fetchrow(
             """insert into items(user_id, chat_id, status, kind, shelf_id, title, subtitle, overview,
-                                 poster_url, cover, shot, fallback, source_label, source_url,
-                                 facts, conf, rating, price, buy_links, watch_links)
+                               poster_url, cover, shot, fallback, source_label, source_url,
+                               facts, conf, rating, price, buy_links, watch_links)
                values($1, $2, 'pending', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
                       $14::jsonb, $15, $16, $17, $18::jsonb, $19::jsonb)
                returning id""",
-            d.get('user_id'), d.get('chat_id'), d['kind'], d.get('shelf_id'), d['title'],
-            d.get('subtitle') or '', d.get('overview') or '', d.get('poster_url'), d.get('cover'),
-            d.get('shot'), d.get('fallback'), d.get('source_label') or '', d.get('source_url'),
-            json.dumps(d.get('facts') or [], ensure_ascii=False), int(d.get('conf') or 0),
-            d.get('rating'), d.get('price'),
+            d.get('user_id'),
+            d.get('chat_id'),
+            d['kind'],
+            d.get('shelf_id'),
+            d['title'],
+            d.get('subtitle') or '',
+            d.get('overview') or '',
+            d.get('poster_url'),
+            d.get('cover'),
+            d.get('shot'),
+            d.get('fallback'),
+            d.get('source_label') or '',
+            d.get('source_url'),
+            json.dumps(d.get('facts') or [], ensure_ascii=False),
+            int(d.get('conf') or 0),
+            d.get('rating'),
+            d.get('price'),
             json.dumps(d.get('buy_links') or [], ensure_ascii=False),
             json.dumps(d.get('watch_links') or [], ensure_ascii=False),
         )
@@ -378,15 +428,15 @@ async def db_activate(item_id, shelf_id, user_id):
                from shelves s
                where i.id=$1 and i.user_id=$3 and s.id=$2 and s.user_id=$3
                returning i.id, i.title, i.kind, s.name as shelf_name""",
-            item_id, shelf_id, user_id,
+            item_id,
+            shelf_id,
+            user_id,
         )
     )
 
 
 async def db_delete(item_id, user_id):
-    await with_db(
-        lambda con: con.execute('delete from items where id=$1 and user_id=$2', item_id, user_id)
-    )
+    await with_db(lambda con: con.execute('delete from items where id=$1 and user_id=$2', item_id, user_id))
 
 
 async def db_get(item_id):
@@ -424,7 +474,14 @@ async def db_update_item(item_id, user_id, shelf_id, title, subtitle, overview, 
                    status = 'active'
                where id=$1 and user_id=$8
                returning id, kind, title""",
-            item_id, shelf_id, title, subtitle, overview, price, kind, user_id,
+            item_id,
+            shelf_id,
+            title,
+            subtitle,
+            overview,
+            price,
+            kind,
+            user_id,
         )
     )
 
@@ -435,7 +492,8 @@ async def db_set_links(item_id, field, links):
     await with_db(
         lambda con: con.execute(
             f'update items set {field}=$2::jsonb where id=$1',
-            item_id, json.dumps(links or [], ensure_ascii=False),
+            item_id,
+            json.dumps(links or [], ensure_ascii=False),
         )
     )
 
@@ -462,7 +520,7 @@ async def db_replace_item_recognition(item_id, user_id, result):
                    price = $15,
                    buy_links = $16::jsonb,
                    watch_links = $17::jsonb
-               where id = $1 and user_id = $2
+               where id=$1 and user_id=$2
                returning id, title, kind""",
             item_id,
             user_id,
@@ -490,7 +548,7 @@ async def db_list_shelves(user_id):
         lambda con: con.fetch(
             """select s.id, s.name, s.position,
                       (select count(*) from items i
-                        where i.shelf_id = s.id and i.user_id=$1 and i.status='active') as item_count
+                       where i.shelf_id = s.id and i.user_id=$1 and i.status='active') as item_count
                from shelves s
                where s.user_id=$1
                order by s.position, s.id""",
@@ -508,7 +566,9 @@ async def db_shelf_get(sid, user_id):
 async def db_shelf_by_name(name, user_id):
     return await with_db(
         lambda con: con.fetchrow(
-            'select id, name from shelves where lower(name)=lower($1) and user_id=$2 limit 1', name, user_id
+            'select id, name from shelves where lower(name)=lower($1) and user_id=$2 limit 1',
+            name,
+            user_id,
         )
     )
 
@@ -519,7 +579,8 @@ async def db_add_shelf(user_id, name):
             """insert into shelves(user_id, name, position)
                values($1, $2, coalesce((select max(position)+1 from shelves where user_id=$1), 0))
                returning id, name, position""",
-            user_id, name,
+            user_id,
+            name,
         )
     )
 
@@ -528,7 +589,9 @@ async def db_rename_shelf(sid, user_id, name):
     return await with_db(
         lambda con: con.fetchrow(
             'update shelves set name=$3 where id=$1 and user_id=$2 returning id, name, position',
-            sid, user_id, name,
+            sid,
+            user_id,
+            name,
         )
     )
 
@@ -537,26 +600,32 @@ async def db_delete_shelf(sid, user_id):
     async def op(con):
         target = await con.fetchrow(
             'select id, name from shelves where user_id=$2 and id<>$1 order by position, id limit 1',
-            sid, user_id,
+            sid,
+            user_id,
         )
         if target:
             moved = await con.fetchval(
                 """with u as (update items set shelf_id=$2
-                              where shelf_id=$1 and user_id=$3 returning 1)
+                   where shelf_id=$1 and user_id=$3 returning 1)
                    select count(*) from u""",
-                sid, target['id'], user_id,
+                sid,
+                target['id'],
+                user_id,
             )
         else:
             moved = await con.fetchval(
                 """with u as (update items set shelf_id=null
-                              where shelf_id=$1 and user_id=$2 returning 1)
+                   where shelf_id=$1 and user_id=$2 returning 1)
                    select count(*) from u""",
-                sid, user_id,
+                sid,
+                user_id,
             )
         await con.execute('delete from shelves where id=$1 and user_id=$2', sid, user_id)
         return moved, (target['name'] if target else None)
+
     return await with_db(op)
- 
+
+
 async def db_update_password(user_id, pass_hash):
     await with_db(lambda con: con.execute('update users set pass_hash=$2 where id=$1', user_id, pass_hash))
 
@@ -575,6 +644,7 @@ async def db_delete_user(user_id):
         await con.execute('delete from items where user_id=$1', user_id)
         await con.execute('delete from shelves where user_id=$1', user_id)
         await con.execute('delete from users where id=$1', user_id)
+
     return await with_db(op)
 
 
@@ -629,7 +699,12 @@ def ocr_image(im):
         scale = min(2.0, 1200.0 / max(w, h))
         src = im.resize((int(w * scale), int(h * scale)), LANCZOS)
     try:
-        d = pytesseract.image_to_data(src, lang='rus+eng', config='--psm 3', output_type=pytesseract.Output.DICT)
+        d = pytesseract.image_to_data(
+            src,
+            lang='rus+eng',
+            config='--psm 3',
+            output_type=pytesseract.Output.DICT,
+        )
     except Exception as e:  # noqa: B902
         log.warning('ocr failed: %s', e)
         return [], []
@@ -824,7 +899,7 @@ def _strip_prompt_prefixes(text):
 
 
 def _is_genre_only_query(query):
-    words = [w.lower().replace('ё', 'е') for w in re.findall(r'[A-Za-zА-Яа-яЁё0-9]+', query or '')]
+    words = [w.lower().replace('ё', 'e') for w in re.findall(r'[A-Za-zА-Яа-яЁё0-9]+', query or '')]
     return bool(words) and all(w in GENRE_ONLY_WORDS for w in words)
 
 
@@ -834,15 +909,13 @@ def _looks_like_comment_noise(text):
         return True
     if len(t.split()) > 6:
         return True
-    low = t.lower().replace('ё', 'е')
-    return any(k in low for k in (
-        'мелочиться', 'соседи', 'коммент', 'подпис', 'рекоменд', 'отличие', 'лучших',
-    ))
+    low = t.lower().replace('ё', 'e')
+    return any(k in low for k in ('мелочиться', 'соседи', 'коммент', 'подпис', 'рекоменд', 'отличие', 'лучших'))
 
 
 def _title_matches(expected, candidate):
-    a = re.sub(r'\W+', ' ', (expected or '').lower().replace('ё', 'е')).strip()
-    b = re.sub(r'\W+', ' ', (candidate or '').lower().replace('ё', 'е')).strip()
+    a = re.sub(r'\W+', '', (expected or '').lower().replace('ё', 'e')).strip()
+    b = re.sub(r'\W+', '', (candidate or '').lower().replace('ё', 'e')).strip()
     if not a or not b:
         return True
     if a in b or b in a:
@@ -852,7 +925,7 @@ def _title_matches(expected, candidate):
 
 def parse_caption(caption):
     raw = _strip_prompt_prefixes(caption or '')
-    low = raw.lower().replace('ё', 'е')
+    low = raw.lower().replace('ё', 'e')
     shelf = None
     kind = None
     if re.search(r'(куп|заказ|покуп|товар|шоп|магазин|корзин)', low):
@@ -865,10 +938,11 @@ def parse_caption(caption):
             kind = kind or 'movie'
         else:
             kind = kind or 'auto'
-    words = re.findall(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-']* ", raw + ' ')
-    words = [w.strip() for w in words if w.strip()]
-    kept = [wd for wd in words if wd.lower().replace('ё', 'е') not in STOPWORDS]
-    query = re.sub(r'\s+', ' ', ' '.join(kept).strip(' .,-—'))[:120]
+    else:
+        kind = kind or 'auto'
+    words = re.findall(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-']*", raw)
+    kept = [wd for wd in words if wd.lower().replace('ё', 'e') not in STOPWORDS]
+    query = re.sub(r'\s+', ' ', ' '.join(kept).strip('.,-'))[:120]
     return {'shelf': shelf, 'kind': kind, 'query': query}
 
 
@@ -878,20 +952,18 @@ def best_ocr_query(lines, w, h):
         t = ln['text'].strip()
         if len(t) < 3:
             continue
-        low = t.lower().replace('ё', 'е')
+        low = t.lower().replace('ё', 'e')
         if any(k in low for k in BOTTOM_KW):
             continue
         if any(k in low for k in ('подписаться', 'рекоменд', 'главная', 'shorts', 'ютуб', 'youtube', 'поиск', 'войти')):
             continue
         if re.search(r'^\d{1,2}:\d{2}', low) and len(low) < 20:
             continue
-        if re.search(r'\b\d+[.,]?\d*\s*(тыс|млн|k|m)\b', low):
-            continue
         if ln['y'] / h > 0.62 or _looks_like_comment_noise(t):
             continue
         words = [
             wd for wd in re.findall(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-']+", t)
-            if wd.lower().replace('ё', 'е') not in STOPWORDS
+            if wd.lower().replace('ё', 'e') not in STOPWORDS
         ]
         if not words:
             continue
@@ -966,9 +1038,44 @@ def is_youtube_url(url):
     return bool(extract_youtube_id(url))
 
 
+def extract_instagram_info(url):
+    try:
+        u = urlparse(url or '')
+        host = (u.netloc or '').lower().replace('www.', '').replace('m.', '')
+        if host not in ('instagram.com', 'instagr.am'):
+            return None
+        path = (u.path or '').strip('/')
+        parts = [p for p in path.split('/') if p]
+        kind = 'post'
+        shortcode = ''
+        if len(parts) >= 2 and parts[0] in ('p', 'reel', 'reels', 'tv'):
+            kind = 'reel' if parts[0].startswith('reel') else ('tv' if parts[0] == 'tv' else 'post')
+            shortcode = parts[1]
+        elif len(parts) >= 3 and parts[0] == 'share' and parts[1] in ('p', 'reel', 'reels'):
+            kind = 'reel' if parts[1].startswith('reel') else 'post'
+            shortcode = parts[2]
+        elif len(parts) == 1 and parts[0] not in ('explore', 'accounts', 'direct', 'stories'):
+            kind = 'profile'
+            shortcode = parts[0]
+        canonical = f'https://www.instagram.com/{path}/' if path else 'https://www.instagram.com/'
+        return {'kind': kind, 'shortcode': shortcode, 'canonical_url': canonical}
+    except Exception:  # noqa: B902
+        return None
+
+
+def is_instagram_url(url):
+    return bool(extract_instagram_info(url))
+
+
 def _clean_youtube_title(raw):
     t = re.sub(r'\s+', ' ', html.unescape(raw or '')).strip()
-    t = re.sub(r'\s*[-–—]\s*YouTube$', '', t, flags=re.I).strip()
+    t = re.sub(r'\s*[-–|]\s*YouTube$', '', t, flags=re.I).strip()
+    return t[:140]
+
+
+def _clean_instagram_title(raw):
+    t = re.sub(r'\s+', ' ', html.unescape(raw or '')).strip()
+    t = re.sub(r'\s*[|\-–]\s*Instagram.*$', '', t, flags=re.I).strip()
     return t[:140]
 
 
@@ -983,6 +1090,15 @@ def _extract_json_ld_video_desc(body):
                 return json.loads('"' + dm.group(1) + '"').strip()
             except Exception:  # noqa: B902
                 return re.sub(r'\s+', ' ', dm.group(1)).strip()
+    return ''
+
+
+def _extract_meta(html_text, names):
+    for name in names:
+        pattern = rf'<meta[^>]+(?:property|name)=["\']{re.escape(name)}["\'][^>]+content=["\']([^"\']+)["\']'
+        m = re.search(pattern, html_text, re.I)
+        if m:
+            return html.unescape(m.group(1)).strip()
     return ''
 
 
@@ -1089,10 +1205,127 @@ async def recognize_youtube_url(url, hint_title=''):
     return out
 
 
+async def recognize_instagram_url(url, hint_title=''):
+    info = extract_instagram_info(url) or {'kind': 'post', 'shortcode': '', 'canonical_url': url}
+    canonical_url = info['canonical_url']
+    ig_kind = info['kind']
+    shortcode = info['shortcode']
+    title = ''
+    author = ''
+    description = ''
+    thumb_urls = []
+    timeout = httpx.Timeout(12.0, connect=6.0)
+    async with httpx.AsyncClient(follow_redirects=True, timeout=timeout) as http:
+        try:
+            oe = await http.get(
+                'https://api.instagram.com/oembed/',
+                params={'url': canonical_url},
+                headers={'User-Agent': 'Mozilla/5.0'},
+            )
+            if oe.status_code == 200:
+                od = oe.json()
+                title = _clean_instagram_title(od.get('title') or '')
+                author = (od.get('author_name') or '').strip().lstrip('@')
+                if od.get('thumbnail_url'):
+                    thumb_urls.append(od['thumbnail_url'])
+        except Exception as e:  # noqa: B902
+            log.info('instagram oembed failed: %s', e)
+        for ua in (
+            'TelegramBot (like TwitterBot)',
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+        ):
+            try:
+                r = await http.get(
+                    canonical_url,
+                    headers={
+                        'User-Agent': ua,
+                        'Accept': 'text/html,application/xhtml+xml,*/*',
+                        'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.8',
+                    },
+                )
+                if r.status_code == 200 and r.text:
+                    body = r.text[:350000]
+                    og_t = _extract_meta(body, ('og:title', 'twitter:title'))
+                    if og_t and not title:
+                        title = _clean_instagram_title(og_t)
+                    og_d = _extract_meta(body, ('og:description', 'description'))
+                    if og_d and not description:
+                        description = re.sub(r'\s+', ' ', og_d).strip()[:900]
+                    og_img = _extract_meta(body, ('og:image', 'twitter:image'))
+                    if og_img:
+                        thumb_urls.append(urljoin(str(r.url), og_img))
+                    if not author:
+                        am = re.search(r'@([A-Za-z0-9._]{2,32})', (og_t or '') + ' ' + (og_d or ''))
+                        if am:
+                            author = am.group(1)
+                    if title or thumb_urls:
+                        break
+            except Exception as e:  # noqa: B902
+                log.info('instagram page fetch failed: %s', e)
+        cover = None
+        for tu in thumb_urls:
+            if not tu or not str(tu).startswith('http'):
+                continue
+            try:
+                ir = await http.get(
+                    tu,
+                    headers={
+                        'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15',
+                        'Referer': 'https://www.instagram.com/',
+                        'Accept': 'image/*',
+                    },
+                    timeout=8,
+                )
+                if ir.status_code == 200 and 2500 <= len(ir.content) <= 8 * 1024 * 1024:
+                    im = load_image(ir.content)
+                    if min(im.size) >= 120:
+                        im.thumbnail((1080, 1080), LANCZOS)
+                        buf = io.BytesIO()
+                        im.save(buf, 'JPEG', quality=85, optimize=True)
+                        cover = buf.getvalue()
+                        break
+            except Exception:  # noqa: B902
+                continue
+    kind_labels = {'reel': 'Instagram Reels', 'tv': 'Instagram TV', 'profile': 'Instagram профиль', 'post': 'Instagram'}
+    fmt_label = kind_labels.get(ig_kind, 'Instagram')
+    clean_hint = re.sub(r'\s+', ' ', _strip_prompt_prefixes(hint_title or '')).strip()[:140]
+    default_title = f'{fmt_label} {shortcode}'.strip() if shortcode else fmt_label
+    final_title = (clean_hint or title or default_title)[:120]
+    if clean_hint and title and clean_hint.lower() != title.lower():
+        description = f'Оригинал: {title}. ' + description if description else f'Оригинал: {title}'
+    if not description:
+        description = f'Ссылка: {canonical_url}'
+    facts = [['Источник', fmt_label]]
+    if author:
+        facts.append(['Аккаунт', f'@{author[:90]}'])
+    fallback = cover or make_text_fallback(final_title, subtitle=fmt_label)
+    out = dict(DEFAULT_RESULT)
+    out.update({
+        'kind': 'video',
+        'title': final_title,
+        'subtitle': f'{fmt_label} · @{author}' if author else fmt_label,
+        'overview': description[:900],
+        'poster_url': None,
+        'cover': cover,
+        'shot': cover,
+        'fallback': fallback,
+        'source_label': 'Instagram',
+        'source_url': _safe_external_url(canonical_url),
+        'facts': facts,
+        'conf': 90 if (title or cover) else 62,
+        'rating': None,
+        'price': None,
+        'buy_links': [],
+        'watch_links': [{'label': 'Instagram', 'url': canonical_url}],
+        'query': final_title,
+    })
+    return out
+
+
 def _clean_market_title(raw, source_label):
     t = re.sub(r'\s+', ' ', html.unescape(raw or '')).strip()
     t = re.sub(
-        r'\s*[-–—/]\s*(купить на ozon|ozon|wildberries|wb|яндекс\s*маркет|интернет-магазин).*$',
+        r'\s*[-–/|]\s*(купить на ozon|ozon|wildberries|wb|яндекс\s*маркет|интернет-магазин).*$',
         '',
         t,
         flags=re.I,
@@ -1100,15 +1333,6 @@ def _clean_market_title(raw, source_label):
     if not t or len(t) < 3 or BAD_TITLE_RE.search(t):
         return ''
     return t[:140]
-
-
-def _extract_meta(html_text, names):
-    for name in names:
-        pattern = rf'<meta[^>]+(?:property|name)=["\']{re.escape(name)}["\'][^>]+content=["\']([^"\']+)["\']'
-        m = re.search(pattern, html_text, re.I)
-        if m:
-            return html.unescape(m.group(1)).strip()
-    return ''
 
 
 def _wb_basket_num(nm_id):
@@ -1200,7 +1424,7 @@ async def _fetch_wb_card_json(http, nm_id):
 
 
 PRICE_RE = re.compile(
-    r'(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{2,8})\s*(?:₽|руб(?:\.|\s|лей|ля)?|р\.)(?!\s*/\s*мес)',
+    r'(\d{1,3}(?:[\u00a0\u202f]\d{3})+|\d{2,8})\s*(?:₽|руб(?:\.|\s|лей|ля)?|p\.)(?!\s*/\s*мес)',
     re.I,
 )
 
@@ -1257,15 +1481,15 @@ async def recognize_marketplace_url(url, hint_title=''):
                 imt_name = _clean_market_title(wb_card.get('imt_name') or '', source_label)
                 if imt_name and not title:
                     title = imt_name
-            if wb_host and not cover:
-                vol = wb_nm_id // 100000
-                part = wb_nm_id // 1000
-                for ext in ('webp', 'jpg'):
-                    cand = f'https://{wb_host}/vol{vol}/part{part}/{wb_nm_id}/images/big/1.{ext}'
-                    cover = await _download_product_cover(http, cand, referer=resolved_url)
-                    if cover:
-                        image_url = cand
-                        break
+                if wb_host and not cover:
+                    vol = wb_nm_id // 100000
+                    part = wb_nm_id // 1000
+                    for ext in ('webp', 'jpg'):
+                        cand = f'https://{wb_host}/vol{vol}/part{part}/{wb_nm_id}/images/big/1.{ext}'
+                        cover = await _download_product_cover(http, cand, referer=resolved_url)
+                        if cover:
+                            image_url = cand
+                            break
         if not cover and image_url:
             cover = await _download_product_cover(http, image_url, referer=resolved_url)
         if not cover:
@@ -1291,33 +1515,33 @@ async def recognize_marketplace_url(url, hint_title=''):
                 if cover:
                     image_url = cand
                     break
-        clean_hint = _clean_market_title(_strip_prompt_prefixes(hint_title), source_label) if hint_title else ''
-        if clean_hint and (not title or title.startswith('Товар ·')):
-            title = clean_hint
-        if not title:
-            title = f'Товар · {source_label}'
-        fallback = cover or make_text_fallback(title, subtitle=source_label)
-        out = dict(DEFAULT_RESULT)
-        out.update({
-            'kind': 'product',
-            'title': title[:120],
-            'subtitle': f'товар · {source_label}' if cover else f'{source_label} не отдал фото',
-            'overview': f'Ссылка: {url}' if cover else f'Площадка закрыла доступ с сервера. Ссылка: {url}',
-            'poster_url': None,
-            'cover': cover,
-            'shot': cover,
-            'fallback': fallback,
-            'source_label': source_label,
-            'source_url': _safe_external_url(url),
-            'facts': [['Источник', source_label]],
-            'conf': 88 if cover else 65,
-            'rating': None,
-            'price': price,
-            'buy_links': [{'label': source_label, 'url': url}],
-            'watch_links': [],
-            'query': title,
-        })
-        return out
+    clean_hint = _clean_market_title(_strip_prompt_prefixes(hint_title), source_label) if hint_title else ''
+    if clean_hint and (not title or title.startswith('Товар ')):
+        title = clean_hint
+    if not title:
+        title = f'Товар {source_label}'
+    fallback = cover or make_text_fallback(title, subtitle=source_label)
+    out = dict(DEFAULT_RESULT)
+    out.update({
+        'kind': 'product',
+        'title': title[:120],
+        'subtitle': f'товар · {source_label}' if cover else f'{source_label} не отдал фото',
+        'overview': f'Ссылка: {url}' if cover else f'Площадка закрыла доступ с сервера. Ссылка: {url}',
+        'poster_url': None,
+        'cover': cover,
+        'shot': cover,
+        'fallback': fallback,
+        'source_label': source_label,
+        'source_url': _safe_external_url(url),
+        'facts': [['Источник', source_label]],
+        'conf': 88 if cover else 65,
+        'rating': None,
+        'price': price,
+        'buy_links': [{'label': source_label, 'url': url}],
+        'watch_links': [],
+        'query': title,
+    })
+    return out
 
 
 def _strip_json(text):
@@ -1346,47 +1570,50 @@ async def ai_recognize(image_bytes, caption):
         log.warning('ai image prep failed: %s', e)
         return None
     prompt = (
-        'Ты — помощник приложения «Полка»: пользователь складывает скриншоты того, что хочет посмотреть, пройти или купить.\n'
+        'Ты помощник приложения «Полка»: пользователь складывает скриншоты того, что хочет посмотреть, пройти или купить.\n'
         'Определи, что изображено на скриншоте. Учитывай подпись пользователя, если она есть.\n'
         'Верни ТОЛЬКО JSON-объект без пояснений и без markdown:\n'
         '{"kind":"movie|series|game|product|unknown","title":"точное название","query":"поисковый запрос",'
-        '"description":"1–2 предложения о фильме/сериале/игре или о товаре","confidence":0-100}\n'
+        '"description":"1-2 предложения о фильме/сериале/игре или о товаре","confidence":0-100}\n'
         'Правила: kind=movie — фильм, kind=series — сериал, kind=game — видеоигра (для игр только покупка, без «смотреть»), kind=product — товар.\n'
         'Важно: игнорируй комментарии, ники (@...) и подписи зрителей под видео; если подпись — только жанр/категория, бери название строго со скриншота.\n'
         'Подпись пользователя: ' + (clean_cap or '(пусто)')
     )
-    url = f'https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent'
+    url = f'[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){GEMINI_MODEL}:generateContent'
     payload = {
-        'contents': [{'role': 'user', 'parts': [
-            {'text': prompt},
-            {'inline_data': {'mime_type': 'image/jpeg', 'data': b64}},
-        ]}],
+        'contents': [{
+            'role': 'user',
+            'parts': [
+                {'text': prompt},
+                {'inline_data': {'mime_type': 'image/jpeg', 'data': b64}},
+            ],
+        }],
         'generationConfig': {'temperature': 0.15, 'responseMimeType': 'application/json'},
     }
     try:
         async with httpx.AsyncClient(timeout=45) as http:
             r = await http.post(url, params={'key': GEMINI_API_KEY}, json=payload)
-        if r.status_code != 200:
-            log.warning('gemini %s: %s', r.status_code, r.text[:300])
-            return None
-        data = r.json()
-        parts = (((data.get('candidates') or [{}])[0].get('content') or {}).get('parts') or [])
-        text = ''.join(p.get('text') or '' for p in parts)
-        obj = json.loads(_strip_json(text))
-        kind = obj.get('kind')
-        if kind not in ('movie', 'series', 'game', 'product', 'unknown'):
-            kind = 'unknown'
-        try:
-            conf = int(obj.get('confidence') or 0)
-        except Exception:  # noqa: B902
-            conf = 0
-        return {
-            'kind': kind,
-            'title': _strip_prompt_prefixes(str(obj.get('title') or ''))[:200],
-            'query': _strip_prompt_prefixes(str(obj.get('query') or ''))[:200],
-            'description': str(obj.get('description') or '')[:1000],
-            'confidence': max(0, min(100, conf)),
-        }
+            if r.status_code != 200:
+                log.warning('gemini %s: %s', r.status_code, r.text[:300])
+                return None
+            data = r.json()
+            parts = (((data.get('candidates') or [{}])[0].get('content') or {}).get('parts') or [])
+            text = ''.join(p.get('text') or '' for p in parts)
+            obj = json.loads(_strip_json(text))
+            kind = obj.get('kind')
+            if kind not in ('movie', 'series', 'game', 'product', 'unknown'):
+                kind = 'unknown'
+            try:
+                conf = int(obj.get('confidence') or 0)
+            except Exception:  # noqa: B902
+                conf = 0
+            return {
+                'kind': kind,
+                'title': _strip_prompt_prefixes(str(obj.get('title') or ''))[:200],
+                'query': _strip_prompt_prefixes(str(obj.get('query') or ''))[:200],
+                'description': str(obj.get('description') or '')[:1000],
+                'confidence': max(0, min(100, conf)),
+            }
     except Exception as e:  # noqa: B902
         log.warning('gemini failed: %s', e)
         return None
@@ -1411,12 +1638,12 @@ def build_watch_links(title):
         return []
     enc = quote_plus(q)
     return [
-        {'label': 'Кинопоиск', 'url': 'https://www.kinopoisk.ru/index.php?kp_query=' + enc},
-        {'label': 'VK Видео', 'url': 'https://vkvideo.ru/?q=' + enc},
-        {'label': 'Okko', 'url': 'https://okko.tv/search?query=' + enc},
-        {'label': 'Wink', 'url': 'https://wink.ru/search?query=' + enc},
-        {'label': 'Иви', 'url': 'https://www.ivi.ru/search/?q=' + enc},
-        {'label': 'ZONA', 'url': 'https://zona.plus/search/' + enc},
+        {'label': 'Кинопоиск', 'url': '[https://www.kinopoisk.ru/index.php?kp_query=](https://www.kinopoisk.ru/index.php?kp_query=)' + enc},
+        {'label': 'VK Видео', 'url': '[https://vkvideo.ru/?q=](https://vkvideo.ru/?q=)' + enc},
+        {'label': 'Okko', 'url': '[https://okko.tv/search?query=](https://okko.tv/search?query=)' + enc},
+        {'label': 'Wink', 'url': '[https://wink.ru/search?query=](https://wink.ru/search?query=)' + enc},
+        {'label': 'Иви', 'url': '[https://www.ivi.ru/search/?q=](https://www.ivi.ru/search/?q=)' + enc},
+        {'label': 'ZONA', 'url': '[https://zona.plus/search/](https://zona.plus/search/)' + enc},
     ]
 
 
@@ -1441,7 +1668,10 @@ async def _tmdb_details(http, mtype, tid, query):
         runtime = d.get('runtime') or 0
         if runtime:
             sub.append(f'{runtime // 60} ч {runtime % 60:02d} мин')
-        director = next((c.get('name') or '' for c in ((d.get('credits') or {}).get('crew') or []) if c.get('job') == 'Director'), '')
+        director = next(
+            (c.get('name') or '' for c in ((d.get('credits') or {}).get('crew') or []) if c.get('job') == 'Director'),
+            '',
+        )
         if director:
             facts.append(['Режиссёр', director])
         kind, page = 'movie', 'movie'
@@ -1466,7 +1696,7 @@ async def _tmdb_details(http, mtype, tid, query):
         'poster_url': poster_url,
         'cover': None,
         'source_label': 'TMDB',
-        'source_url': f'https://www.themoviedb.org/{page}/{tid}',
+        'source_url': f'[https://www.themoviedb.org/](https://www.themoviedb.org/){page}/{tid}',
         'facts': facts,
         'conf': conf,
         'rating': f'{vote:.1f}' if vote else None,
@@ -1481,13 +1711,21 @@ async def tmdb_search(http, query, kind_pref=None):
         return None
     if kind_pref in ('movie', 'series'):
         tp = 'movie' if kind_pref == 'movie' else 'tv'
-        data = await _tmdb_get(http, f'/search/{tp}', {'query': query, 'language': 'ru-RU', 'include_adult': 'false', 'page': 1})
+        data = await _tmdb_get(
+            http,
+            f'/search/{tp}',
+            {'query': query, 'language': 'ru-RU', 'include_adult': 'false', 'page': 1},
+        )
         res = (data or {}).get('results') or []
         if res:
             out = await _tmdb_details(http, tp, res[0]['id'], query)
             if out:
                 return out
-    data = await _tmdb_get(http, '/search/multi', {'query': query, 'language': 'ru-RU', 'include_adult': 'false', 'page': 1})
+    data = await _tmdb_get(
+        http,
+        '/search/multi',
+        {'query': query, 'language': 'ru-RU', 'include_adult': 'false', 'page': 1},
+    )
     res = [x for x in ((data or {}).get('results') or []) if x.get('media_type') in ('movie', 'tv')]
     if not res:
         return None
@@ -1513,9 +1751,9 @@ def build_market_links(query):
         return []
     enc = quote_plus(q)
     return [
-        {'label': 'Ozon', 'url': 'https://www.ozon.ru/search/?text=' + enc},
-        {'label': 'Wildberries', 'url': 'https://www.wildberries.ru/catalog/0/search.aspx?search=' + enc},
-        {'label': 'Я.Маркет', 'url': 'https://market.yandex.ru/search?text=' + enc},
+        {'label': 'Ozon', 'url': '[https://www.ozon.ru/search/?text=](https://www.ozon.ru/search/?text=)' + enc},
+        {'label': 'Wildberries', 'url': '[https://www.wildberries.ru/catalog/0/search.aspx?search=](https://www.wildberries.ru/catalog/0/search.aspx?search=)' + enc},
+        {'label': 'Я.Маркет', 'url': '[https://market.yandex.ru/search?text=](https://market.yandex.ru/search?text=)' + enc},
     ]
 
 
@@ -1525,10 +1763,10 @@ def build_game_buy_links(query):
         return []
     enc = quote_plus(q)
     return [
-        {'label': 'Steam', 'url': 'https://store.steampowered.com/search/?term=' + enc},
-        {'label': 'Ozon', 'url': 'https://www.ozon.ru/search/?text=' + enc},
-        {'label': 'Wildberries', 'url': 'https://www.wildberries.ru/catalog/0/search.aspx?search=' + enc},
-        {'label': 'Я.Маркет', 'url': 'https://market.yandex.ru/search?text=' + enc},
+        {'label': 'Steam', 'url': '[https://store.steampowered.com/search/?term=](https://store.steampowered.com/search/?term=)' + enc},
+        {'label': 'Ozon', 'url': '[https://www.ozon.ru/search/?text=](https://www.ozon.ru/search/?text=)' + enc},
+        {'label': 'Wildberries', 'url': '[https://www.wildberries.ru/catalog/0/search.aspx?search=](https://www.wildberries.ru/catalog/0/search.aspx?search=)' + enc},
+        {'label': 'Я.Маркет', 'url': '[https://market.yandex.ru/search?text=](https://market.yandex.ru/search?text=)' + enc},
     ]
 
 
@@ -1612,12 +1850,6 @@ async def product_search(http, query, prefer_query_title=True):
     return None
 
 
-DEFAULT_RESULT = {
-    'kind': 'movie', 'title': 'Без названия', 'subtitle': '',
-    'overview': '', 'poster_url': None, 'cover': None, 'source_label': '',
-    'source_url': None, 'facts': [], 'conf': 0, 'rating': None,
-    'price': None, 'buy_links': [], 'watch_links': [],
-}
 _RECOG_CACHE = {}
 _RECOG_CACHE_TTL = 7200.0
 
@@ -1681,7 +1913,7 @@ def _minimal_result(kind, title, description, conf):
 
 async def recognize_image(data, caption):
     clean_caption = _strip_prompt_prefixes(caption or '')
-    cache_key = hashlib.sha256(data).hexdigest() + '|' + clean_caption.lower()
+    cache_key = hashlib.sha256(data).hexdigest() + '||' + clean_caption.lower()
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
@@ -1696,10 +1928,12 @@ async def recognize_image(data, caption):
     fb_buf = io.BytesIO()
     fb_img.save(fb_buf, 'JPEG', quality=82, optimize=True)
     fallback = fb_buf.getvalue()
+
     parsed = parse_caption(clean_caption)
     ocr_text = best_ocr_query(lines, im.width, im.height)
     caption_query = '' if _is_genre_only_query(parsed['query']) else parsed['query']
     safe_ocr = '' if _looks_like_comment_noise(ocr_text) else ocr_text
+
     ai_kind = (ai.get('kind') if ai else None) or None
     ai_title = _strip_prompt_prefixes((ai.get('title') if ai else '') or '')
     ai_query = _strip_prompt_prefixes((ai.get('query') if ai else '') or '')
@@ -1712,6 +1946,7 @@ async def recognize_image(data, caption):
         parsed_hint = parse_caption(clean_caption)
         if parsed_hint['query'] and not ai_title:
             ai_title = parsed_hint['query']
+
     primary_query = ai_query or ai_title or safe_ocr or caption_query
     query = primary_query
     result = None
@@ -1760,23 +1995,29 @@ async def recognize_image(data, caption):
                 candidate = await tmdb_search(http, primary_query, None)
                 if candidate and _title_matches(ai_title or safe_ocr, candidate.get('title')):
                     result = candidate
-                elif kind_pref == 'auto' or parsed['shelf'] == 'buy':
-                    result = await product_search(http, primary_query, prefer_query_title=True)
+            if not result and (kind_pref == 'auto' or parsed['shelf'] == 'buy') and primary_query:
+                result = await product_search(http, primary_query, prefer_query_title=True)
             if not result:
-                kind = kind_pref if kind_pref in ('movie', 'series', 'game', 'product') else ('product' if parsed['shelf'] == 'buy' else 'movie')
+                kind = kind_pref if kind_pref in ('movie', 'series', 'game', 'product') else (
+                    'product' if parsed['shelf'] == 'buy' else 'movie'
+                )
                 fallback_title = ai_title or safe_ocr or caption_query or 'Без названия'
                 if kind in ('movie', 'series') and ai_desc:
                     result = _ai_media_result(kind, fallback_title, ai_desc, (ai.get('confidence') if ai else 0) or 70)
                 else:
                     result = _minimal_result(kind, fallback_title, ai_desc, 40)
                     result['subtitle'] = 'в сети не нашлось — оставлю ваш скриншот'
+
     out = dict(DEFAULT_RESULT)
     out.update(result)
     out['source_url'] = _safe_external_url(out.get('source_url'))
     if ai_desc and not out.get('overview'):
         out['overview'] = ai_desc
     if out.get('kind') == 'product' and query:
-        if _is_genre_only_query(clean_caption) or re.search(r'(аниме|anime|фильм|кино|сериал|синкай)', (clean_caption + ' ' + query).lower()):
+        if _is_genre_only_query(clean_caption) or re.search(
+            r'(аниме|anime|фильм|кино|сериал|синкай)',
+            (clean_caption + ' ' + query).lower(),
+        ):
             out['kind'] = 'movie'
             out['buy_links'] = []
             out['watch_links'] = build_watch_links(out.get('title') or query)
@@ -1788,6 +2029,7 @@ async def recognize_image(data, caption):
             out['buy_links'] = build_game_buy_links(out.get('title') or query)
     elif out.get('kind') in ('movie', 'series') and not out.get('watch_links'):
         out['watch_links'] = build_watch_links(out.get('title') or query)
+
     out['shot'] = shot
     out['fallback'] = fallback
     out['query'] = query
@@ -1842,6 +2084,7 @@ async def lifespan(app):
     if BOT_TOKEN:
         try:
             import bot as bot_module
+
             bot_task = asyncio.create_task(bot_module.start_polling(), name='bot-polling')
             log.info('Telegram-бот запущен (long polling)')
         except Exception as e:  # noqa: B902
@@ -1861,12 +2104,12 @@ async def lifespan(app):
         try:
             await bot_task
         except BaseException:  # noqa: B902
-            pass
-        try:
-            import bot as bot_module
-            await bot_module.bot.session.close()
-        except Exception:  # noqa: B902
-            pass
+            try:
+                import bot as bot_module
+
+                await bot_module.bot.session.close()
+            except Exception:  # noqa: B902
+                pass
     if DB['pool']:
         try:
             await DB['pool'].close()
@@ -1894,18 +2137,22 @@ class ItemPatch(BaseModel):
     price: str | None = None
     kind: str | None = None
 
+
 USER_RE = re.compile(r'^[A-Za-z0-9_-]{3,24}$')
 
 
 class UsernameChange(BaseModel):
     username: str
 
+
 class PasswordChange(BaseModel):
     current_password: str
     new_password: str
 
+
 class AccountDelete(BaseModel):
     password: str
+
 
 async def current_user(request: Request):
     token = request.cookies.get(SESSION_COOKIE)
@@ -1930,8 +2177,13 @@ async def admin_user(user: dict = Depends(current_user)):
 
 def _set_session_cookie(response, token):
     response.set_cookie(
-        key=SESSION_COOKIE, value=token, max_age=SESSION_DAYS * 86400,
-        httponly=True, samesite='lax', secure=COOKIE_SECURE, path='/',
+        key=SESSION_COOKIE,
+        value=token,
+        max_age=SESSION_DAYS * 86400,
+        httponly=True,
+        samesite='lax',
+        secure=COOKIE_SECURE,
+        path='/',
     )
 
 
@@ -1963,16 +2215,17 @@ def _clean_shelf_name(raw):
     return name
 
 
-def _youtube_watch_links(row, raw_links):
+def _video_watch_links(row, raw_links):
     src = _safe_external_url(row['source_url'])
     filtered = [
         x for x in raw_links
-        if isinstance(x, dict) and 'youtube' in str(x.get('label') or '').lower()
+        if isinstance(x, dict) and any(k in str(x.get('label') or '').lower() for k in ('youtube', 'instagram'))
     ]
     if filtered:
         return filtered
-    if src and is_youtube_url(src):
-        return [{'label': 'YouTube', 'url': src}]
+    if src and (is_youtube_url(src) or is_instagram_url(src)):
+        label = 'Instagram' if is_instagram_url(src) else 'YouTube'
+        return [{'label': label, 'url': src}]
     return []
 
 
@@ -1980,7 +2233,7 @@ def _youtube_watch_links(row, raw_links):
 async def api_register(body: Credentials, request: Request, response: Response):
     username = re.sub(r'\s+', '', body.username or '').lower()
     if not re.fullmatch(r'[a-z0-9_.-]{3,24}', username):
-        raise HTTPException(status_code=400, detail='Логин: 3–24 символа, латиница, цифры, _ . -')
+        raise HTTPException(status_code=400, detail='Логин: 3-24 символа, латиница, цифры, .-_')
     password = body.password or ''
     if len(password) < 6 or len(password) > 128:
         raise HTTPException(status_code=400, detail='Пароль: от 6 до 128 символов')
@@ -1990,13 +2243,15 @@ async def api_register(body: Credentials, request: Request, response: Response):
     ip = client_ip(request)
     token = secrets.token_urlsafe(32)
     await db_session_create(
-        row['id'], _token_hash(token), datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS),
-        ip, (request.headers.get('user-agent') or '')[:300],
+        row['id'],
+        _token_hash(token),
+        datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS),
+        ip,
+        (request.headers.get('user-agent') or '')[:300],
     )
     _set_session_cookie(response, token)
     await db_log(row['id'], username, 'register', '', ip)
-    return {'user': {'id': row['id'], 'username': username, 'is_admin': False, 'tg_chat_id': None},
-            'bot_username': BOT_USERNAME or ''}
+    return {'user': {'id': row['id'], 'username': username, 'is_admin': False, 'tg_chat_id': None}, 'bot_username': BOT_USERNAME or ''}
 
 
 @app.post('/api/login')
@@ -2009,8 +2264,11 @@ async def api_login(body: Credentials, request: Request, response: Response):
         raise HTTPException(status_code=401, detail='Неверный логин или пароль')
     token = secrets.token_urlsafe(32)
     await db_session_create(
-        row['id'], _token_hash(token), datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS),
-        ip, (request.headers.get('user-agent') or '')[:300],
+        row['id'],
+        _token_hash(token),
+        datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS),
+        ip,
+        (request.headers.get('user-agent') or '')[:300],
     )
     _set_session_cookie(response, token)
     await db_touch_login(row['id'])
@@ -2026,11 +2284,13 @@ async def api_logout(request: Request, response: Response, user: dict = Depends(
     response.delete_cookie(SESSION_COOKIE, path='/')
     await db_log(user['id'], user['username'], 'logout', '', client_ip(request))
     return {'ok': True}
+
+
 @app.patch('/api/account/username')
 async def api_change_username(body: UsernameChange, request: Request, user: dict = Depends(current_user)):
     name = (body.username or '').strip()
     if not USER_RE.match(name):
-        raise HTTPException(status_code=400, detail='Логин: латиница, цифры, _ или -, 3–24 символа')
+        raise HTTPException(status_code=400, detail='Логин: латиница, цифры, _ или -, 3-24 символа')
     existing = await db_user_by_username(name)
     if existing and existing['id'] != user['id']:
         raise HTTPException(status_code=409, detail='Логин уже занят')
@@ -2039,6 +2299,7 @@ async def api_change_username(body: UsernameChange, request: Request, user: dict
     updated = dict(user)
     updated['username'] = name
     return {'ok': True, 'user': updated}
+
 
 @app.post('/api/account/password')
 async def api_change_password(body: PasswordChange, request: Request, user: dict = Depends(current_user)):
@@ -2052,12 +2313,14 @@ async def api_change_password(body: PasswordChange, request: Request, user: dict
     await db_log(user['id'], user['username'], 'password_changed', '', client_ip(request))
     return {'ok': True}
 
+
 @app.post('/api/account/sessions/revoke')
 async def api_revoke_sessions(request: Request, response: Response, user: dict = Depends(current_user)):
-    await with_db(lambda con: con.execute('delete from sessions where user_id=$1', user['id']))
+    await db_revoke_user_sessions(user['id'])
     await db_log(user['id'], user['username'], 'sessions_revoked', '', client_ip(request))
     response.delete_cookie(SESSION_COOKIE, path='/')
     return {'ok': True}
+
 
 @app.delete('/api/account')
 async def api_delete_account(body: AccountDelete, request: Request, response: Response, user: dict = Depends(current_user)):
@@ -2068,6 +2331,7 @@ async def api_delete_account(body: AccountDelete, request: Request, response: Re
     await db_delete_user(user['id'])
     response.delete_cookie(SESSION_COOKIE, path='/')
     return {'ok': True}
+
 
 @app.get('/api/me')
 async def api_me(response: Response, user: dict = Depends(current_user)):
@@ -2081,7 +2345,7 @@ async def api_tg_link(user: dict = Depends(current_user)):
         raise HTTPException(status_code=503, detail='Бот ещё не запустился, попробуйте чуть позже')
     code = secrets.token_urlsafe(9)
     await db_set_link_code(user['id'], code)
-    return {'url': f'https://t.me/{BOT_USERNAME}?start={code}'}
+    return {'url': f'[https://t.me/](https://t.me/){BOT_USERNAME}?start={code}'}
 
 
 @app.get('/api/items')
@@ -2094,14 +2358,12 @@ async def api_items(user: dict = Depends(current_user)):
         watch_links = list(_row_json(r, 'watch_links'))
         if r['kind'] in ('movie', 'series'):
             defaults = build_watch_links(r['title'])
-            existing_labels = {
-                str(x.get('label') or '').lower() for x in watch_links if isinstance(x, dict)
-            }
+            existing_labels = {str(x.get('label') or '').lower() for x in watch_links if isinstance(x, dict)}
             for d in defaults:
                 if d['label'].lower() not in existing_labels:
                     watch_links.append(d)
         elif r['kind'] == 'video':
-            watch_links = _youtube_watch_links(r, watch_links)
+            watch_links = _video_watch_links(r, watch_links)
         items.append({
             'id': r['id'],
             'kind': r['kind'],
@@ -2172,7 +2434,7 @@ async def api_patch(item_id: int, body: ItemPatch, request: Request, user: dict 
         if updated['kind'] in ('movie', 'series'):
             await db_set_links(item_id, 'watch_links', build_watch_links(updated['title']))
         elif updated['kind'] == 'video':
-            await db_set_links(item_id, 'watch_links', _youtube_watch_links(row, _row_json(row, 'watch_links')))
+            await db_set_links(item_id, 'watch_links', _video_watch_links(row, _row_json(row, 'watch_links')))
         elif updated['kind'] == 'game':
             await db_set_links(item_id, 'watch_links', [])
             await db_set_links(item_id, 'buy_links', build_game_buy_links(updated['title']))
@@ -2201,10 +2463,12 @@ async def api_delete(item_id: int, request: Request, user: dict = Depends(curren
 @app.get('/api/shelves')
 async def api_shelves(user: dict = Depends(current_user)):
     rows = await db_list_shelves(user['id'])
-    return {'shelves': [
-        {'id': r['id'], 'name': r['name'], 'position': r['position'], 'count': int(r['item_count'] or 0)}
-        for r in rows
-    ]}
+    return {
+        'shelves': [
+            {'id': r['id'], 'name': r['name'], 'position': r['position'], 'count': int(r['item_count'] or 0)}
+            for r in rows
+        ]
+    }
 
 
 @app.post('/api/shelves')
@@ -2244,31 +2508,37 @@ async def api_shelf_delete(sid: int, request: Request, user: dict = Depends(curr
 @app.get('/api/admin/users')
 async def api_admin_users(admin: dict = Depends(admin_user)):
     rows = await db_admin_users()
-    return {'users': [
-        {
-            'id': r['id'], 'username': r['username'], 'is_admin': r['is_admin'],
-            'created_at': r['created_at'].isoformat() if r['created_at'] else '',
-            'last_login_at': r['last_login_at'].isoformat() if r['last_login_at'] else '',
-            'tg_linked': bool(r['tg_linked']),
-            'item_count': int(r['item_count'] or 0),
-        }
-        for r in rows
-    ]}
+    return {
+        'users': [
+            {
+                'id': r['id'],
+                'username': r['username'],
+                'is_admin': r['is_admin'],
+                'created_at': r['created_at'].isoformat() if r['created_at'] else '',
+                'last_login_at': r['last_login_at'].isoformat() if r['last_login_at'] else '',
+                'tg_linked': bool(r['tg_linked']),
+                'item_count': int(r['item_count'] or 0),
+            }
+            for r in rows
+        ]
+    }
 
 
 @app.get('/api/admin/logs')
 async def api_admin_logs(admin: dict = Depends(admin_user), limit: int = Query(default=200, ge=1, le=500)):
     rows = await db_admin_logs(limit)
-    return {'logs': [
-        {
-            'created_at': r['created_at'].isoformat() if r['created_at'] else '',
-            'username': r['username'] or '',
-            'action': r['action'],
-            'detail': r['detail'] or '',
-            'ip': r['ip'] or '',
-        }
-        for r in rows
-    ]}
+    return {
+        'logs': [
+            {
+                'created_at': r['created_at'].isoformat() if r['created_at'] else '',
+                'username': r['username'] or '',
+                'action': r['action'],
+                'detail': r['detail'] or '',
+                'ip': r['ip'] or '',
+            }
+            for r in rows
+        ]
+    }
 
 
 @app.get('/healthz')
