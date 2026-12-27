@@ -211,12 +211,25 @@ def _format_draft_caption(
     return '\n'.join(lines)[:1000]
 
 
+async def _delete_draft_hint(state: FSMContext, fallback_chat_id: Optional[int] = None) -> None:
+    data = await state.get_data()
+    msg_id = data.get('draft_hint_msg_id')
+    chat_id = data.get('draft_chat_id') or fallback_chat_id
+    if msg_id and chat_id:
+        try:
+            await bot.delete_message(chat_id=int(chat_id), message_id=int(msg_id))
+        except Exception:  # noqa: B902
+            pass
+    await state.update_data(draft_hint_msg_id=None, draft_chat_id=None)
+
+
 async def _get_linked_user(chat_id: int) -> Optional[Dict[str, Any]]:
     row = await app_mod.db_user_by_chat(chat_id)
     return dict(row) if row else None
 
 
 async def _open_shelf_menu(message: Message, state: FSMContext, user_id: int) -> None:
+    await _delete_draft_hint(state, message.chat.id)
     shelves = await app_mod.db_list_shelves(user_id)
     if not shelves:
         await message.answer('У вас пока нет полок. Создайте их на сайте «Полка».')
@@ -227,6 +240,7 @@ async def _open_shelf_menu(message: Message, state: FSMContext, user_id: int) ->
 
 
 async def _open_category_menu(message: Message, state: FSMContext, shelf_name: Optional[str] = None) -> None:
+    await _delete_draft_hint(state, message.chat.id)
     data = await state.get_data()
     resolved_shelf = shelf_name if shelf_name is not None else data.get('shelf_name')
     await state.set_state(BotFlow.choosing_category)
@@ -244,6 +258,7 @@ async def _enter_comment_mode(
     item_id: int,
     draft_title: Optional[str] = None,
 ) -> None:
+    await _delete_draft_hint(state, message.chat.id)
     data = await state.get_data()
     category = data.get('category') or 'movie'
     shelf_name = data.get('shelf_name')
@@ -262,6 +277,7 @@ async def _create_and_send_draft(
     user: Dict[str, Any],
     result: Dict[str, Any],
 ) -> None:
+    await _delete_draft_hint(state, message.chat.id)
     data = await state.get_data()
     shelf_id = data.get('shelf_id')
     shelf_name = data.get('shelf_name')
@@ -294,7 +310,6 @@ async def _create_and_send_draft(
     }
     item_id = await app_mod.db_create_item(payload)
     await state.set_state(BotFlow.reviewing_draft)
-    await state.update_data(draft_id=item_id, draft_title=payload['title'])
 
     shelves = await app_mod.db_list_shelves(user['id'])
     caption = _format_draft_caption(result, shelf_name, category)
@@ -310,9 +325,15 @@ async def _create_and_send_draft(
     else:
         await message.answer(caption, reply_markup=kb)
 
-    await message.answer(
+    hint_msg = await message.answer(
         'Черновик готов. Выберите полку под карточкой, чтобы сохранить, или нажмите «Редактировать».',
         reply_markup=_kb_reviewing_draft(category),
+    )
+    await state.update_data(
+        draft_id=item_id,
+        draft_title=payload['title'],
+        draft_hint_msg_id=hint_msg.message_id,
+        draft_chat_id=hint_msg.chat.id,
     )
 
 
@@ -326,6 +347,7 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
         code = parts[1].strip()
         linked = await app_mod.db_link_user_by_code(code, message.chat.id)
         if linked:
+            await _delete_draft_hint(state, message.chat.id)
             await state.clear()
             await message.answer(
                 f"Аккаунт <b>{app_mod.html.escape(linked['username'])}</b> привязан к Telegram.",
@@ -354,6 +376,7 @@ async def cmd_shelves(message: Message, state: FSMContext) -> None:
 
 @router.message(F.text == BTN_CANCEL)
 async def on_cancel(message: Message, state: FSMContext) -> None:
+    await _delete_draft_hint(state, message.chat.id)
     data = await state.get_data()
     user = await _get_linked_user(message.chat.id)
     draft_id = data.get('draft_id')
@@ -372,6 +395,7 @@ async def on_back_from_input(message: Message, state: FSMContext) -> None:
 
 @router.message(StateFilter(BotFlow.reviewing_draft), F.text == BTN_BACK)
 async def on_back_from_draft(message: Message, state: FSMContext) -> None:
+    await _delete_draft_hint(state, message.chat.id)
     data = await state.get_data()
     category = data.get('category') or 'movie'
     shelf_name = data.get('shelf_name')
@@ -391,10 +415,11 @@ async def on_back_from_comment(message: Message, state: FSMContext) -> None:
     draft_id = data.get('draft_id')
     if draft_id:
         await state.set_state(BotFlow.reviewing_draft)
-        await message.answer(
+        hint_msg = await message.answer(
             'Возврат к карточке. Выберите полку под карточкой или нажмите «Редактировать».',
             reply_markup=_kb_reviewing_draft(category),
         )
+        await state.update_data(draft_hint_msg_id=hint_msg.message_id, draft_chat_id=hint_msg.chat.id)
         return
     await state.set_state(BotFlow.waiting_input)
     await message.answer(
@@ -425,6 +450,7 @@ async def on_shelf_picked(callback: CallbackQuery, state: FSMContext) -> None:
 
 @router.message(F.text.in_(tuple(LABEL_TO_CATEGORY.keys())))
 async def on_category_picked(message: Message, state: FSMContext) -> None:
+    await _delete_draft_hint(state, message.chat.id)
     category = LABEL_TO_CATEGORY[message.text]
     data = await state.get_data()
     shelf_name = data.get('shelf_name')
@@ -448,6 +474,7 @@ async def on_save_draft(callback: CallbackQuery, state: FSMContext) -> None:
     if not activated:
         await callback.answer('Не удалось сохранить', show_alert=True)
         return
+    await _delete_draft_hint(state, callback.message.chat.id)
     data = await state.get_data()
     category = data.get('category')
     shelf_name = activated['shelf_name']
@@ -482,6 +509,7 @@ async def on_delete_draft(callback: CallbackQuery, state: FSMContext) -> None:
     if not user or not callback.message:
         await callback.answer('Аккаунт не привязан', show_alert=True)
         return
+    await _delete_draft_hint(state, callback.message.chat.id)
     item_id = int(callback.data.split(':', 1)[1])
     await app_mod.db_delete(item_id, user['id'])
     await state.clear()
@@ -551,6 +579,7 @@ async def on_comment_text(message: Message, state: FSMContext) -> None:
     is_active = row['status'] == 'active'
     shelf_name = data.get('shelf_name')
     if is_active:
+        await _delete_draft_hint(state, message.chat.id)
         s_row = await app_mod.db_shelf_get(row['shelf_id'], user['id']) if row['shelf_id'] else None
         saved_name = s_row['name'] if s_row else shelf_name
         kb = _kb_saved_actions(int(item_id))
@@ -573,10 +602,11 @@ async def on_comment_text(message: Message, state: FSMContext) -> None:
     else:
         await message.answer(caption, reply_markup=kb)
     if not is_active:
-        await message.answer(
+        hint_msg = await message.answer(
             'Черновик обновлён. Выберите полку под карточкой, чтобы сохранить.',
             reply_markup=reply_kb,
         )
+        await state.update_data(draft_hint_msg_id=hint_msg.message_id, draft_chat_id=hint_msg.chat.id)
 
 
 @router.message(F.photo)
