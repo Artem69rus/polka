@@ -63,6 +63,7 @@ class BotFlow(StatesGroup):
     choosing_shelf = State()
     choosing_category = State()
     waiting_input = State()
+    reviewing_draft = State()
     waiting_comment = State()
 
 
@@ -89,6 +90,15 @@ def _kb_waiting_input(category: str) -> ReplyKeyboardMarkup:
         keyboard=[[KeyboardButton(text=BTN_BACK), KeyboardButton(text=BTN_CANCEL)]],
         resize_keyboard=True,
         input_field_placeholder=CATEGORY_PLACEHOLDERS.get(category, 'Скриншот или ссылка...'),
+    )
+
+
+def _kb_reviewing_draft(category: Optional[str]) -> ReplyKeyboardMarkup:
+    cat_label = CATEGORY_LABELS.get(category or '', 'Черновик')
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text=BTN_BACK), KeyboardButton(text=BTN_CANCEL)]],
+        resize_keyboard=True,
+        input_field_placeholder=f'[{cat_label}] Выберите полку под карточкой...',
     )
 
 
@@ -174,7 +184,7 @@ def _format_draft_caption(
 ) -> str:
     title = app_mod.html.escape(str(result.get('title') or 'Без названия'))
     subtitle = app_mod.html.escape(str(result.get('subtitle') or ''))
-    overview = app_mod.html.escape(str(result.get('overview') or '')[:350])
+    overview = app_mod.html.escape(str(result.get('overview') or '')[:320])
     price = result.get('price')
     rating = result.get('rating')
     meta = []
@@ -194,6 +204,8 @@ def _format_draft_caption(
         lines.append(' · '.join(meta))
     if saved_shelf:
         lines.append(f'✓ Сохранено в «{app_mod.html.escape(saved_shelf)}»')
+    else:
+        lines.append('⏳ Черновик — ещё не на полке. Выберите полку ниже, чтобы сохранить.')
     if overview:
         lines.append(f'\n{overview}')
     return '\n'.join(lines)[:1000]
@@ -281,6 +293,7 @@ async def _create_and_send_draft(
         'watch_links': result.get('watch_links') or [],
     }
     item_id = await app_mod.db_create_item(payload)
+    await state.set_state(BotFlow.reviewing_draft)
     await state.update_data(draft_id=item_id, draft_title=payload['title'])
 
     shelves = await app_mod.db_list_shelves(user['id'])
@@ -296,6 +309,11 @@ async def _create_and_send_draft(
         )
     else:
         await message.answer(caption, reply_markup=kb)
+
+    await message.answer(
+        'Черновик готов. Выберите полку под карточкой, чтобы сохранить, или нажмите «Редактировать».',
+        reply_markup=_kb_reviewing_draft(category),
+    )
 
 
 router = Router(name='polka_bot')
@@ -336,6 +354,13 @@ async def cmd_shelves(message: Message, state: FSMContext) -> None:
 
 @router.message(F.text == BTN_CANCEL)
 async def on_cancel(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    user = await _get_linked_user(message.chat.id)
+    draft_id = data.get('draft_id')
+    if draft_id and user:
+        row = await app_mod.db_get(int(draft_id))
+        if row and row['user_id'] == user['id'] and row['status'] == 'pending':
+            await app_mod.db_delete(int(draft_id), user['id'])
     await state.clear()
     await message.answer('Отменено.', reply_markup=_kb_categories(include_cancel=False))
 
@@ -345,11 +370,32 @@ async def on_back_from_input(message: Message, state: FSMContext) -> None:
     await _open_category_menu(message, state)
 
 
+@router.message(StateFilter(BotFlow.reviewing_draft), F.text == BTN_BACK)
+async def on_back_from_draft(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    category = data.get('category') or 'movie'
+    shelf_name = data.get('shelf_name')
+    await state.set_state(BotFlow.waiting_input)
+    await state.update_data(draft_id=None, draft_title=None)
+    await message.answer(
+        _format_mode_text(shelf_name, category),
+        reply_markup=_kb_waiting_input(category),
+    )
+
+
 @router.message(StateFilter(BotFlow.waiting_comment), F.text == BTN_BACK)
 async def on_back_from_comment(message: Message, state: FSMContext) -> None:
     data = await state.get_data()
     category = data.get('category') or 'movie'
     shelf_name = data.get('shelf_name')
+    draft_id = data.get('draft_id')
+    if draft_id:
+        await state.set_state(BotFlow.reviewing_draft)
+        await message.answer(
+            'Возврат к карточке. Выберите полку под карточкой или нажмите «Редактировать».',
+            reply_markup=_kb_reviewing_draft(category),
+        )
+        return
     await state.set_state(BotFlow.waiting_input)
     await message.answer(
         _format_mode_text(shelf_name, category),
@@ -405,6 +451,7 @@ async def on_save_draft(callback: CallbackQuery, state: FSMContext) -> None:
     data = await state.get_data()
     category = data.get('category')
     shelf_name = activated['shelf_name']
+    await state.set_state(BotFlow.waiting_input)
     await state.update_data(shelf_id=shelf_id, shelf_name=shelf_name, draft_id=item_id, draft_title=activated['title'])
     await callback.answer('Сохранено')
 
@@ -496,7 +543,6 @@ async def on_comment_text(message: Message, state: FSMContext) -> None:
     poster_bytes = await app_mod.get_poster_bytes(res)
     res['cover'] = poster_bytes or res.get('cover')
     await app_mod.db_replace_item_recognition(int(item_id), user['id'], res)
-    await state.set_state(BotFlow.waiting_input)
     await state.update_data(draft_title=res.get('title'))
     try:
         await wait_msg.delete()
@@ -509,10 +555,14 @@ async def on_comment_text(message: Message, state: FSMContext) -> None:
         saved_name = s_row['name'] if s_row else shelf_name
         kb = _kb_saved_actions(int(item_id))
         caption = _format_draft_caption(res, shelf_name, data.get('category'), saved_shelf=saved_name)
+        await state.set_state(BotFlow.waiting_input)
+        reply_kb = _kb_waiting_input(data.get('category') or 'movie')
     else:
         shelves = await app_mod.db_list_shelves(user['id'])
         kb = _kb_draft_actions(int(item_id), shelves)
         caption = _format_draft_caption(res, shelf_name, data.get('category'))
+        await state.set_state(BotFlow.reviewing_draft)
+        reply_kb = _kb_reviewing_draft(data.get('category'))
     img = poster_bytes or res.get('fallback')
     if img:
         await message.answer_photo(
@@ -522,6 +572,11 @@ async def on_comment_text(message: Message, state: FSMContext) -> None:
         )
     else:
         await message.answer(caption, reply_markup=kb)
+    if not is_active:
+        await message.answer(
+            'Черновик обновлён. Выберите полку под карточкой, чтобы сохранить.',
+            reply_markup=reply_kb,
+        )
 
 
 @router.message(F.photo)
