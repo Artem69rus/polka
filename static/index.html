@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Полка</title>
-<meta name="x-build" content="index-v7-grid-progress">
+<meta name="x-build" content="index-v8-instagram">
 <style>
 *{box-sizing:border-box}
 :root,
@@ -15,9 +15,9 @@
   --amber:#f0a24b; --amber-deep:#c07a2c; --sage:#9dc7a4;
   --plank-top:#7c5531; --plank-mid:#4a3018; --plank-bot:#291a0c; --plank-hi:#a97a48;
   --glow-1:rgba(122,66,26,.5); --glow-2:rgba(60,54,38,.42);
-  --serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;
-  --sans:'Trebuchet MS',Tahoma,'Segoe UI',sans-serif;
-  --mono:'Courier New',Courier,monospace;
+  --serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  --sans: 'Trebuchet MS', Tahoma, 'Segoe UI', sans-serif;
+  --mono: 'Courier New', Courier, monospace;
 }
 [data-theme="graphite"]{
   --bg:#111417; --panel:#191e23; --panel-2:#20272e;
@@ -55,7 +55,7 @@ body{
 }
 body::before{
   content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opacity:.05;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 button{font-family:inherit}
 [hidden]{display:none !important}
@@ -96,7 +96,6 @@ button{font-family:inherit}
 .tg-actions{display:flex;gap:8px;align-items:stretch;margin-top:16px}
 .tg-actions .tg-btn{margin-top:0;flex:1 1 auto}
 .tg-settings-btn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:11px 14px;border-radius:11px;white-space:nowrap}
-.acc-row b{color:var(--ink);font-family:var(--mono)}
 .how-head{display:flex;gap:11px;align-items:center;margin-bottom:15px}
 .avatar{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f6ba6c,var(--amber-deep));color:#1a1209;display:grid;place-items:center;font-family:var(--serif);font-size:19px;font-weight:700;flex:none}
 .how-name{font-family:var(--serif);font-size:17px;line-height:1.1}
@@ -138,9 +137,9 @@ button{font-family:inherit}
 .shelf{min-height:300px;padding:0 2px}
 .shelf-row{margin-bottom:30px}
 .cards{display:grid;gap:18px;align-items:end;margin-bottom:5px}
-.plank{height:9px;border-radius:3px;margin:0 -14px;background:linear-gradient(180deg,var(--plank-top) 0,var(--plank-mid) 45%,var(--plank-bot) 100%);box-shadow:0 2px 0 #0008, 0 16px 22px -12px #000d;position:relative}
+.plank{height:9px;border-radius:3px;margin:0 -14px;background:linear-gradient(180deg,var(--plank-top) 0,var(--plank-mid) 45%,var(--plank-bot) 100%);box-shadow:0 2px 0 #0008,0 16px 22px -12px #000d;position:relative}
 .plank::before{content:"";position:absolute;left:10px;right:10px;top:1px;height:1px;background:var(--plank-hi);opacity:.5}
-.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:14px 14px 6px 6px;padding:9px;cursor:pointer;position:relative;text-align:left;transition:transform .2s ease, box-shadow .2s ease, border-color .2s ease}
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:14px 14px 6px 6px;padding:9px;cursor:pointer;position:relative;text-align:left;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
 .card:hover{transform:translateY(-4px);border-color:var(--amber);box-shadow:0 18px 24px -16px #000}
 .card:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 .poster{display:block;aspect-ratio:2/3;border-radius:9px;overflow:hidden;position:relative;background:var(--bg);box-shadow:0 2px 0 #0007}
@@ -206,7 +205,7 @@ button{font-family:inherit}
 .adm-h{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin:20px 0 9px;font-weight:400}
 .adm-list{max-height:280px;overflow-y:auto;border:1px solid var(--line-soft);border-radius:12px;padding:8px 10px}
 .adm-user{padding:8px 2px;border-bottom:1px dashed var(--line-soft);font-size:13px}
-.adm-badge{font-family:var(--mono);font-size:8px;text-transform:uppercase;color:#1c1207;background:var(--amber);border-radius:999px;padding:2px 6px}
+.adm-badge{font-family:var(--mono);font-size:8px;text-transform:uppercase;color:#1c1207;background:var(--amber);border-radius:999px;padding:2px 6px;margin-left:6px}
 .adm-meta{font-size:11px;color:var(--muted);margin-top:3px}
 .adm-log{font-size:11.5px;line-height:1.5;padding:5px 2px;border-bottom:1px dashed var(--line-soft)}
 .adm-time{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-right:4px}
@@ -252,7 +251,7 @@ button{font-family:inherit}
     </form>
     <form class="auth-form" id="regForm" autocomplete="off" hidden>
       <label class="gate-label" for="regUser">Логин</label>
-      <input class="gate-input" id="regUser" autocomplete="username" placeholder="латиница, 3–24 символа">
+      <input class="gate-input" id="regUser" autocomplete="username" placeholder="латиница, 3-24 символа">
       <label class="gate-label" for="regPass">Пароль</label>
       <input class="gate-input" id="regPass" type="password" autocomplete="new-password" placeholder="минимум 6 символов">
       <label class="gate-label" for="regPass2">Пароль ещё раз</label>
@@ -262,6 +261,7 @@ button{font-family:inherit}
     <p class="gate-err" id="gateErr" role="alert"></p>
   </div>
 </div>
+
 <div id="app" hidden>
   <header class="top">
     <div class="brand">
@@ -282,13 +282,14 @@ button{font-family:inherit}
           <option value="paper">Бумага</option>
         </select>
       </label>
-      <button class="btn-top" id="selectModeBtn" type="button" aria-pressed="false">⚙ Выбрать</button>
+      <button class="btn-top" id="selectModeBtn" type="button" aria-pressed="false">Выбрать</button>
       <button class="btn-top" id="shelvesBtn" type="button">Полки</button>
       <button class="btn-top" id="adminBtn" type="button" hidden>Админ</button>
       <button class="btn-top" id="refreshBtn" type="button">Обновить</button>
       <button class="btn-top" id="logoutBtn" type="button">Выйти</button>
     </div>
   </header>
+
   <main class="layout">
     <aside class="side" id="side">
       <div class="how">
@@ -297,23 +298,25 @@ button{font-family:inherit}
           <div class="how-name">Бот «Полка»</div>
         </div>
         <ol class="steps">
-          <li><b>Пришли скриншот</b> боту в Telegram.</li>
+          <li><b>Пришли скриншот</b> или ссылку (Ozon/WB, YouTube, Instagram).</li>
           <li><b>Напиши, что это</b>: «это фильм Дюна» или «кошелёк, купить».</li>
           <li><b>Выбери полку</b> кнопкой под карточкой.</li>
         </ol>
         <div id="tgBox"></div>
       </div>
     </aside>
+
     <section aria-label="Полки">
       <div class="shelf-top">
         <div>
           <h2 class="col-title">Мои полки</h2>
-          <p class="col-sub">карточки из ваших скриншотов</p>
+          <p class="col-sub">карточки из ваших скриншотов и ссылок</p>
         </div>
         <div class="tabs" id="tabs" role="tablist" aria-label="Фильтр полок"></div>
       </div>
+
       <div class="shelf-tools" aria-label="Поиск и сортировка">
-        <input class="shelf-search" id="searchInput" type="search" placeholder="Поиск по названию, описанию, полке…">
+        <input class="shelf-search" id="searchInput" type="search" placeholder="Поиск по названию, описанию, полке...">
         <select class="shelf-select" id="kindFilter" aria-label="Тип карточки">
           <option value="all">Все типы</option>
           <option value="movie">Фильмы</option>
@@ -324,7 +327,7 @@ button{font-family:inherit}
         </select>
         <select class="shelf-select" id="sortSelect" aria-label="Сортировка">
           <option value="new">Сначала новые</option>
-          <option value="title">По алфавиту (А–Я)</option>
+          <option value="title">По алфавиту (А-Я)</option>
           <option value="rating">По рейтингу</option>
           <option value="price_asc">Цена: дешевле</option>
           <option value="price_desc">Цена: дороже</option>
@@ -338,7 +341,9 @@ button{font-family:inherit}
           <button class="grid-btn" type="button" data-cols="8" title="8 в ряд">8</button>
         </div>
       </div>
+
       <div class="shelf" id="shelf"></div>
+
       <div class="bulk-bar" id="bulkBar" hidden>
         <div class="bulk-info">Выбрано: <b id="bulkCount">0</b></div>
         <div class="bulk-actions">
@@ -353,6 +358,7 @@ button{font-family:inherit}
     </section>
   </main>
 </div>
+
 <div class="overlay" id="overlay" hidden>
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Карточка"></div>
 </div>
@@ -361,7 +367,7 @@ button{font-family:inherit}
 </div>
 <div class="job-progress" id="jobProgress" hidden role="status" aria-live="polite">
   <div class="job-progress-head">
-    <span id="jobProgressLabel">Выполняю…</span>
+    <span id="jobProgressLabel">Выполняю...</span>
     <span class="job-progress-meta" id="jobProgressMeta">0 / 0</span>
   </div>
   <div class="job-progress-track">
@@ -369,740 +375,737 @@ button{font-family:inherit}
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
 (function(){
-  'use strict';
-  var KIND = { movie: 'Фильм', series: 'Сериал', game: 'Игра', product: 'Товар', video: 'Видео' };
-  var ACTIONS = {
-    register: 'Регистрация', login: 'Вход', login_failed: 'Неудачный вход', logout: 'Выход',
-    recognition: 'Распознавание', item_added: 'Карточка добавлена', item_edited: 'Карточка изменена',
-    item_deleted: 'Карточка удалена', shelf_added: 'Полка создана', shelf_renamed: 'Полка переименована',
-    shelf_deleted: 'Полка удалена', bot_linked: 'Telegram привязан', password_changed: 'Пароль изменён',
-    account_deleted: 'Аккаунт удалён'
-  };
-  var state = {
-    user: null, items: [], shelves: [], filter: 'all',
-    kindFilter: 'all', sortBy: 'new', search: '',
-    cfg: { bot_username: '' }, pollTimer: null, lastDataSig: null,
-    selectMode: false, selectedIds: [],
-    gridCols: (function(){
-      try { var v = localStorage.getItem('polka_grid_cols'); return ['auto','3','4','5','6','8'].indexOf(v) >= 0 ? v : 'auto'; }
-      catch(e){ return 'auto'; }
-    })()
-  };
-  var modalId = null, managerOpen = false, lastFocus = null, toastTimer = null;
-  var $ = function(s, r){ return (r || document).querySelector(s); };
-  var $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
-  var gate = $('#gate'), appEl = $('#app'), overlay = $('#overlay'), sheet = $('#sheet');
-  var shelfEl = $('#shelf'), tabsEl = $('#tabs'), toastEl = $('#toast');
+'use strict';
+var KIND = { movie: 'Фильм', series: 'Сериал', game: 'Игра', product: 'Товар', video: 'Видео' };
+var ACTIONS = {
+  register: 'Регистрация', login: 'Вход', login_failed: 'Неудачный вход', logout: 'Выход',
+  recognition: 'Распознавание', item_added: 'Карточка добавлена', item_edited: 'Карточка изменена',
+  item_deleted: 'Карточка удалена', shelf_added: 'Полка создана', shelf_renamed: 'Полка переименована',
+  shelf_deleted: 'Полка удалена', bot_linked: 'Telegram привязан', password_changed: 'Пароль изменён',
+  account_deleted: 'Аккаунт удалён', draft_instagram_url: 'Черновик Instagram',
+};
+var state = {
+  user: null, items: [], shelves: [], filter: 'all',
+  kindFilter: 'all', sortBy: 'new', search: '',
+  cfg: { bot_username: '' }, pollTimer: null, lastDataSig: null,
+  selectMode: false, selectedIds: [],
+  gridCols: (function(){
+    try { var v = localStorage.getItem('polka_grid_cols'); return ['auto','3','4','5','6','8'].indexOf(v) >= 0 ? v : 'auto'; }
+    catch(e){ return 'auto'; }
+  })()
+};
+var modalId = null, managerOpen = false, lastFocus = null, toastTimer = null;
+var $ = function(s, r){ return (r || document).querySelector(s); };
+var $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var gate = $('#gate'), appEl = $('#app'), overlay = $('#overlay'), sheet = $('#sheet');
+var shelfEl = $('#shelf'), tabsEl = $('#tabs'), toastEl = $('#toast');
 
-  function applyTheme(t){
-    var v = ['amber','graphite','forest','paper'].indexOf(t) >= 0 ? t : 'amber';
-    document.documentElement.setAttribute('data-theme', v);
-    try { localStorage.setItem('polka_theme', v); } catch(e){}
-    var sel = $('#themeSelect');
-    if(sel) sel.value = v;
-  }
-  applyTheme((function(){ try { return localStorage.getItem('polka_theme'); } catch(e){ return 'amber'; } })());
+function applyTheme(t){
+  var v = ['amber', 'graphite', 'forest', 'paper'].indexOf(t) >= 0 ? t : 'amber';
+  document.documentElement.setAttribute('data-theme', v);
+  try { localStorage.setItem('polka_theme', v); } catch(e){}
+  var sel = $('#themeSelect');
+  if(sel) sel.value = v;
+}
+applyTheme((function(){ try { return localStorage.getItem('polka_theme'); } catch(e){ return 'amber'; } })());
 
-  function esc(s){
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
-      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+  });
+}
+function safeUrl(u){
+  var s = String(u == null ? '' : u).trim();
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+function watchLinksForTitle(title){
+  var q = String(title || '').trim();
+  if(!q) return [];
+  var enc = encodeURIComponent(q);
+  return [
+    { label: 'Кинопоиск', url: '[https://www.kinopoisk.ru/index.php?kp_query=](https://www.kinopoisk.ru/index.php?kp_query=)' + enc },
+    { label: 'VK Видео', url: '[https://vkvideo.ru/?q=](https://vkvideo.ru/?q=)' + enc },
+    { label: 'Okko', url: '[https://okko.tv/search?query=](https://okko.tv/search?query=)' + enc },
+    { label: 'Wink', url: '[https://wink.ru/search?query=](https://wink.ru/search?query=)' + enc },
+    { label: 'Иви', url: '[https://www.ivi.ru/search/?q=](https://www.ivi.ru/search/?q=)' + enc },
+    { label: 'ZONA', url: '[https://zona.plus/search/](https://zona.plus/search/)' + enc }
+  ];
+}
+function videoWatchLinks(it){
+  var raw = Array.isArray(it.watch_links) ? it.watch_links : [];
+  var filtered = raw.filter(function(l){
+    return l && safeUrl(l.url) && /(?:youtube|instagram)/i.test(String(l.label || l.url));
+  });
+  if(filtered.length) return filtered;
+  var src = safeUrl(it.source_url);
+  if(!src) return [];
+  var lbl = /instagram\.com/i.test(src) ? 'Instagram' : 'YouTube';
+  return [{ label: lbl, url: src }];
+}
+function isTmdbUrl(u){ return /(?:^|\.)(?:themoviedb\.org|tmdb\.org)(?:\/|$)/i.test(u); }
+
+function api(path, opts){
+  opts = Object.assign({ credentials: 'same-origin' }, opts || {});
+  return fetch(path, opts).then(function(r){
+    var ct = r.headers.get('content-type') || '';
+    if(!r.ok){
+      return (ct.indexOf('json') >= 0 ? r.json() : Promise.resolve({}))
+        .catch(function(){ return {}; })
+        .then(function(d){
+          var detail = (d && d.detail) ? d.detail : ('HTTP ' + r.status);
+          var e = new Error(detail);
+          e.status = r.status;
+          if(r.status === 401 && detail !== 'Неверный логин или пароль') e.code = 'auth';
+          throw e;
+        });
+    }
+    return ct.indexOf('json') >= 0 ? r.json() : r.text();
+  });
+}
+
+function showGate(msg){ appEl.hidden = true; gate.hidden = false; $('#gateErr').textContent = msg || ''; }
+function showApp(){ gate.hidden = true; appEl.hidden = false; }
+function gateError(msg){ $('#gateErr').textContent = msg || ''; }
+
+$$('.auth-tab').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    $$('.auth-tab').forEach(function(b){ b.classList.toggle('active', b === btn); });
+    var mode = btn.dataset.auth;
+    $('#loginForm').hidden = mode !== 'login';
+    $('#regForm').hidden = mode !== 'register';
+    gateError('');
+  });
+});
+
+async function onAuthSuccess(d){
+  state.user = d.user;
+  state.cfg.bot_username = d.bot_username || '';
+  applyUserUI();
+  await fetchData();
+  renderAll();
+  showApp();
+  startPolling();
+}
+
+$('#loginForm').addEventListener('submit', async function(e){
+  e.preventDefault();
+  var u = $('#loginUser').value.trim();
+  var p = $('#loginPass').value;
+  if(!u || !p){ gateError('Введите логин и пароль'); return; }
+  try {
+    var d = await api('/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: u, password: p })
     });
-  }
-  function safeUrl(u){
-    var s = String(u == null ? '' : u).trim();
-    return /^https?:\/\//i.test(s) ? s : '';
-  }
-  function watchLinksForTitle(title){
-    var q = String(title || '').trim();
-    if(!q) return [];
-    var enc = encodeURIComponent(q);
-    return [
-      { label: 'Кинопоиск', url: 'https://www.kinopoisk.ru/index.php?kp_query=' + enc },
-      { label: 'VK Видео', url: 'https://vkvideo.ru/?q=' + enc },
-      { label: 'Okko', url: 'https://okko.tv/search?query=' + enc },
-      { label: 'Wink', url: 'https://wink.ru/search?query=' + enc },
-      { label: 'Иви', url: 'https://www.ivi.ru/search/?q=' + enc },
-      { label: 'ZONA', url: 'https://zona.plus/search/' + enc }
-    ];
-  }
-  function videoWatchLinks(it){
-    var raw = Array.isArray(it.watch_links) ? it.watch_links : [];
-    var yt = raw.filter(function(l){ return l && safeUrl(l.url) && /youtube/i.test(String(l.label || l.url)); });
-    if(yt.length) return yt;
-    var src = safeUrl(it.source_url);
-    return src ? [{ label: 'YouTube', url: src }] : [];
-  }
-  function isTmdbUrl(u){ return /(?:^|\.)(?:themoviedb\.org|tmdb\.org)(?:\/|$)/i.test(u); }
+    $('#loginPass').value = '';
+    gateError('');
+    await onAuthSuccess(d);
+  } catch(err){ gateError(err.message || 'Не получилось войти'); }
+});
 
-  function api(path, opts){
-    opts = Object.assign({ credentials: 'same-origin' }, opts || {});
-    return fetch(path, opts).then(function(r){
-      var ct = r.headers.get('content-type') || '';
-      if(!r.ok){
-        return (ct.indexOf('json') >= 0 ? r.json() : Promise.resolve({}))
-          .catch(function(){ return {}; })
-          .then(function(d){
-            var detail = (d && d.detail) ? d.detail : ('HTTP ' + r.status);
-            var e = new Error(detail);
-            e.status = r.status;
-            if(r.status === 401 && detail !== 'Неверный логин или пароль') e.code = 'auth';
-            throw e;
-          });
-      }
-      return ct.indexOf('json') >= 0 ? r.json() : r.text();
+$('#regForm').addEventListener('submit', async function(e){
+  e.preventDefault();
+  var u = $('#regUser').value.trim();
+  var p = $('#regPass').value, p2 = $('#regPass2').value;
+  if(!u || !p){ gateError('Заполните логин и пароль'); return; }
+  if(p !== p2){ gateError('Пароли не совпадают'); return; }
+  try {
+    var d = await api('/api/register', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: u, password: p })
     });
-  }
-  function showGate(msg){
-    appEl.hidden = true;
-    gate.hidden = false;
-    $('#gateErr').textContent = msg || '';
-  }
-  function showApp(){
-    gate.hidden = true;
-    appEl.hidden = false;
-  }
-  function gateError(msg){ $('#gateErr').textContent = msg || ''; }
+    $('#regPass').value = ''; $('#regPass2').value = '';
+    gateError('');
+    await onAuthSuccess(d);
+  } catch(err){ gateError(err.message || 'Не получилось зарегистрироваться'); }
+});
 
-  $$('.auth-tab').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      $$('.auth-tab').forEach(function(b){ b.classList.toggle('active', b === btn); });
-      var mode = btn.dataset.auth;
-      $('#loginForm').hidden = mode !== 'login';
-      $('#regForm').hidden = mode !== 'register';
-      gateError('');
+function applyUserUI(){
+  var u = state.user;
+  var adminBtn = $('#adminBtn');
+  if(adminBtn) adminBtn.hidden = !(u && u.is_admin);
+  renderTgBox();
+}
+function renderTgBox(){
+  var box = $('#tgBox');
+  if(!box) return;
+  var u = state.user;
+  var settingsBtn = u ? '<button class="btn-top tg-settings-btn" id="accSettingsBtn" type="button">Настройка</button>' : '';
+  if(u && u.tg_chat_id){
+    box.innerHTML = '<div class="tg-actions"><div class="tg-status" style="margin-top:0;flex:1">Telegram подключён</div>' + settingsBtn + '</div>';
+    return;
+  }
+  if(state.cfg.bot_username){
+    box.innerHTML = '<div class="tg-actions"><button class="tg-btn" id="tgLinkBtn" type="button">Подключить Telegram</button>' + settingsBtn + '</div>';
+  } else {
+    box.innerHTML = '<div class="tg-actions"><div class="tg-status off" style="margin-top:0;flex:1">Бот пока не запущен</div>' + settingsBtn + '</div>';
+  }
+}
+async function connectTelegram(){
+  var btn = $('#tgLinkBtn');
+  if(btn) btn.disabled = true;
+  try {
+    var d = await api('/api/telegram/link', { method: 'POST' });
+    var link = safeUrl((d && (d.url || d.link || d.deep_link || d.start_url)) || '');
+    if(!link) throw new Error('Ссылка на Telegram не получена');
+    var w = window.open(link, '_blank', 'noopener,noreferrer');
+    if(!w) window.location.href = link;
+    toast('Откройте Telegram и нажмите Start');
+  } catch(err){
+    var bot = (state.cfg.bot_username || '').replace(/^@/, '');
+    if(bot){
+      var fallback = '[https://t.me/](https://t.me/)' + encodeURIComponent(bot) + '?start=link';
+      var w2 = window.open(fallback, '_blank', 'noopener,noreferrer');
+      if(!w2) window.location.href = fallback;
+    }
+    toast((err && err.message) || 'Не получилось подключить Telegram');
+  } finally { if(btn) btn.disabled = false; }
+}
+
+function dataSig(items, shelves){
+  return JSON.stringify([
+    items.map(function(x){ return [x.id, x.shelf_id, x.title, x.subtitle, x.price, x.rating, x.poster]; }),
+    shelves.map(function(s){ return [s.id, s.name, s.count]; })
+  ]);
+}
+async function loadMe(){
+  var d = await api('/api/me');
+  state.user = d.user;
+  state.cfg.bot_username = d.bot_username || '';
+  applyUserUI();
+}
+async function fetchData(){
+  var res = await Promise.all([api('/api/items'), api('/api/shelves')]);
+  state.items = res[0].items || [];
+  state.shelves = res[1].shelves || [];
+  state.lastDataSig = dataSig(state.items, state.shelves);
+  if(state.filter !== 'all' && !state.shelves.some(function(s){ return s.id === state.filter; })) state.filter = 'all';
+}
+
+function renderTabs(){
+  var data = [{ id: 'all', name: 'Все' }].concat(state.shelves.map(function(s){ return { id: s.id, name: s.name }; }));
+  tabsEl.innerHTML = '';
+  data.forEach(function(t){
+    var cnt = t.id === 'all' ? state.items.length : state.items.filter(function(it){ return it.shelf_id === t.id; }).length;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tab' + (state.filter === t.id ? ' active' : '');
+    b.setAttribute('role', 'tab');
+    b.dataset.filter = String(t.id);
+    b.innerHTML = esc(t.name) + '<span class="cnt">' + cnt + '</span>';
+    tabsEl.appendChild(b);
+  });
+}
+
+function cardHTML(it){
+  var foot = it.price ? '<span class="c-price">' + esc(it.price) + '</span>'
+    : it.rating ? '<span class="c-rating">★ ' + esc(it.rating) + '</span>'
+    : '<span class="c-src">' + esc(it.source_label || '') + '</span>';
+  var label = (it.title || '?').charAt(0).toUpperCase();
+  var isSel = state.selectMode && state.selectedIds.indexOf(it.id) >= 0;
+  return '<button class="card' + (isSel ? ' selected' : '') + '" type="button" data-id="' + it.id + '">' +
+    '<span class="poster">' +
+      '<img src="' + esc(it.poster) + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="' + esc(it.fallback) + '" data-label="' + esc(label) + '">' +
+      '<span class="kind' + (it.kind === 'product' ? ' buy' : '') + '">' + esc(KIND[it.kind] || 'Вещь') + '</span>' +
+      '<span class="sel-check" aria-hidden="true">' + (isSel ? '✓' : '') + '</span>' +
+    '</span>' +
+    '<span class="c-title">' + esc(it.title) + '</span>' +
+    '<span class="c-meta">' + esc(it.subtitle || '') + '</span>' +
+    '<span class="c-foot">' + foot + '<span class="c-type">' + esc(it.shelf_name || '') + '</span></span>' +
+  '</button>';
+}
+function slotHTML(){
+  return '<button class="slot" type="button" id="slotBtn"><span class="plus">+</span><span>Пришлите боту скриншот или ссылку — карточка появится здесь</span></button>';
+}
+function wireImages(root){
+  Array.prototype.slice.call(root.querySelectorAll('img[data-fallback]')).forEach(function(im){
+    if(im.getAttribute('data-bound')) return;
+    im.setAttribute('data-bound', '1');
+    im.addEventListener('error', function(){
+      var fb = im.getAttribute('data-fallback');
+      if(fb && im.src.indexOf('/api/fallback/') === -1){ im.src = fb; return; }
+      var ph = document.createElement('span'); ph.className = 'img-ph'; ph.textContent = im.getAttribute('data-label') || '?';
+      if(im.parentNode) im.parentNode.replaceChild(ph, im);
     });
   });
-
-  async function onAuthSuccess(d){
-    state.user = d.user;
-    state.cfg.bot_username = d.bot_username || '';
-    applyUserUI();
-    await fetchData();
-    renderAll();
-    showApp();
-    startPolling();
-  }
-
-  $('#loginForm').addEventListener('submit', async function(e){
-    e.preventDefault();
-    var u = $('#loginUser').value.trim();
-    var p = $('#loginPass').value;
-    if(!u || !p){ gateError('Введите логин и пароль'); return; }
-    try {
-      var d = await api('/api/login', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: u, password: p })
-      });
-      $('#loginPass').value = '';
-      gateError('');
-      await onAuthSuccess(d);
-    } catch(err){ gateError(err.message || 'Не получилось войти'); }
+}
+function parsePriceNum(p){
+  var m = String(p || '').replace(/\s+/g, '').match(/(\d+(?:[.,]\d+)?)/);
+  return m ? parseFloat(m[1].replace(',', '.')) : null;
+}
+function visibleItems(){
+  var q = (state.search || '').trim().toLowerCase().replace(/ё/g, 'e');
+  var list = state.items.filter(function(it){
+    if(state.filter !== 'all' && it.shelf_id !== state.filter) return false;
+    if(state.kindFilter !== 'all' && it.kind !== state.kindFilter) return false;
+    if(q){
+      var hay = [it.title, it.subtitle, it.overview, it.shelf_name, it.source_label].join(' ').toLowerCase().replace(/ё/g, 'e');
+      if(hay.indexOf(q) === -1) return false;
+    }
+    return true;
   });
-
-  $('#regForm').addEventListener('submit', async function(e){
-    e.preventDefault();
-    var u = $('#regUser').value.trim();
-    var p = $('#regPass').value, p2 = $('#regPass2').value;
-    if(!u || !p){ gateError('Заполните логин и пароль'); return; }
-    if(p !== p2){ gateError('Пароли не совпадают'); return; }
-    try {
-      var d = await api('/api/register', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: u, password: p })
-      });
-      $('#regPass').value = ''; $('#regPass2').value = '';
-      gateError('');
-      await onAuthSuccess(d);
-    } catch(err){ gateError(err.message || 'Не получилось зарегистрироваться'); }
+  if(state.sortBy === 'title'){
+    list.sort(function(a, b){ return String(a.title || '').localeCompare(String(b.title || ''), 'ru'); });
+  } else if(state.sortBy === 'rating'){
+    list.sort(function(a, b){ return (parseFloat(b.rating) || -1) - (parseFloat(a.rating) || -1); });
+  } else if(state.sortBy === 'price_asc' || state.sortBy === 'price_desc'){
+    list.sort(function(a, b){
+      var pa = parsePriceNum(a.price), pb = parsePriceNum(b.price);
+      if(pa == null && pb == null) return 0;
+      if(pa == null) return 1;
+      if(pb == null) return -1;
+      return state.sortBy === 'price_asc' ? pa - pb : pb - pa;
+    });
+  }
+  return list;
+}
+function syncBulkShelfSelect(){
+  var sel = $('#bulkShelfSelect');
+  if(!sel) return;
+  var prev = sel.value;
+  sel.innerHTML = state.shelves.map(function(s){
+    return '<option value="' + s.id + '">' + esc(s.name) + '</option>';
+  }).join('');
+  if(prev && state.shelves.some(function(s){ return String(s.id) === prev; })) sel.value = prev;
+}
+function updateBulkBar(){
+  var bar = $('#bulkBar'), btn = $('#selectModeBtn'), cntEl = $('#bulkCount'), delBtn = $('#bulkDeleteBtn'), mvBtn = $('#bulkMoveBtn');
+  if(btn){ btn.classList.toggle('active', state.selectMode); btn.setAttribute('aria-pressed', state.selectMode ? 'true' : 'false'); }
+  shelfEl.classList.toggle('select-mode', state.selectMode);
+  if(!bar) return;
+  bar.hidden = !state.selectMode;
+  syncBulkShelfSelect();
+  if(cntEl) cntEl.textContent = String(state.selectedIds.length);
+  if(delBtn) delBtn.disabled = state.selectedIds.length === 0;
+  if(mvBtn) mvBtn.disabled = state.selectedIds.length === 0 || !state.shelves.length;
+}
+function syncGridPick(){
+  $$('#gridPick .grid-btn').forEach(function(btn){
+    btn.classList.toggle('active', btn.dataset.cols === state.gridCols);
   });
-
-  function applyUserUI(){
-    var u = state.user;
-    var adminBtn = $('#adminBtn');
-    if(adminBtn) adminBtn.hidden = !(u && u.is_admin);
-    renderTgBox();
+}
+function resolveCols(containerWidth){
+  if(state.gridCols !== 'auto'){
+    var fixed = parseInt(state.gridCols, 10);
+    if(containerWidth <= 520) return Math.min(fixed, 3);
+    if(containerWidth <= 760) return Math.min(fixed, 4);
+    return fixed;
   }
-  function renderTgBox(){
-    var box = $('#tgBox');
-    if(!box) return;
-    var u = state.user;
-    var settingsBtn = u ? '<button class="btn-top tg-settings-btn" id="accSettingsBtn" type="button">Настройка</button>' : '';
-    if(u && u.tg_chat_id){
-      box.innerHTML = '<div class="tg-actions"><div class="tg-status" style="margin-top:0;flex:1">Telegram подключён ✓</div>' + settingsBtn + '</div>';
-      return;
-    }
-    if(state.cfg.bot_username){
-      box.innerHTML = '<div class="tg-actions"><button class="tg-btn" id="tgLinkBtn" type="button">Подключить Telegram</button>' + settingsBtn + '</div>';
-    } else {
-      box.innerHTML = '<div class="tg-actions"><div class="tg-status off" style="margin-top:0;flex:1">Бот пока не запущен</div>' + settingsBtn + '</div>';
-    }
-  }
-  async function connectTelegram(){
-    var btn = $('#tgLinkBtn');
-    if(btn) btn.disabled = true;
-    try {
-      var d = await api('/api/telegram/link', { method: 'POST' });
-      var link = safeUrl((d && (d.url || d.link || d.deep_link || d.start_url)) || '');
-      if(!link) throw new Error('Ссылка на Telegram не получена');
-      var w = window.open(link, '_blank', 'noopener,noreferrer');
-      if(!w) window.location.href = link;
-      toast('Откройте Telegram и нажмите Start');
-    } catch(err){
-      var bot = (state.cfg.bot_username || '').replace(/^@/, '');
-      if(bot){
-        var fallback = 'https://t.me/' + encodeURIComponent(bot) + '?start=link';
-        var w2 = window.open(fallback, '_blank', 'noopener,noreferrer');
-        if(!w2) window.location.href = fallback;
-      }
-      toast((err && err.message) || 'Не получилось подключить Telegram');
-    } finally { if(btn) btn.disabled = false; }
-  }
-
-  function dataSig(items, shelves){
-    return JSON.stringify([
-      items.map(function(x){ return [x.id, x.shelf_id, x.title, x.subtitle, x.price, x.rating, x.poster]; }),
-      shelves.map(function(s){ return [s.id, s.name, s.count]; })
-    ]);
-  }
-  async function loadMe(){
-    var d = await api('/api/me');
-    state.user = d.user;
-    state.cfg.bot_username = d.bot_username || '';
-    applyUserUI();
-  }
-  async function fetchData(){
-    var res = await Promise.all([api('/api/items'), api('/api/shelves')]);
-    state.items = res[0].items || [];
-    state.shelves = res[1].shelves || [];
-    state.lastDataSig = dataSig(state.items, state.shelves);
-    if(state.filter !== 'all' && !state.shelves.some(function(s){ return s.id === state.filter; })) state.filter = 'all';
-  }
-  function renderTabs(){
-    var data = [{ id: 'all', name: 'Все' }].concat(state.shelves.map(function(s){ return { id: s.id, name: s.name }; }));
-    tabsEl.innerHTML = '';
-    data.forEach(function(t){
-      var cnt = t.id === 'all' ? state.items.length : state.items.filter(function(it){ return it.shelf_id === t.id; }).length;
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'tab' + (state.filter === t.id ? ' active' : '');
-      b.setAttribute('role', 'tab');
-      b.dataset.filter = String(t.id);
-      b.innerHTML = esc(t.name) + ' <span class="cnt">' + cnt + '</span>';
-      tabsEl.appendChild(b);
-    });
-  }
-  function cardHTML(it){
-    var foot = it.price ? '<span class="c-price">' + esc(it.price) + '</span>'
-      : it.rating ? '<span class="c-rating">★ ' + esc(it.rating) + '</span>'
-      : '<span class="c-src">' + esc(it.source_label || '') + '</span>';
-    var label = (it.title || '?').charAt(0).toUpperCase();
-    var isSel = state.selectMode && state.selectedIds.indexOf(it.id) >= 0;
-    return '<button class="card' + (isSel ? ' selected' : '') + '" type="button" data-id="' + it.id + '">' +
-      '<span class="poster">' +
-        '<img src="' + esc(it.poster) + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="' + esc(it.fallback) + '" data-label="' + esc(label) + '">' +
-        '<span class="kind' + (it.kind === 'product' ? ' buy' : '') + '">' + esc(KIND[it.kind] || 'Вещь') + '</span>' +
-        '<span class="sel-check" aria-hidden="true">' + (isSel ? '✓' : '') + '</span>' +
-      '</span>' +
-      '<span class="c-title">' + esc(it.title) + '</span>' +
-      '<span class="c-meta">' + esc(it.subtitle || '') + '</span>' +
-      '<span class="c-foot">' + foot + '<span class="c-type">' + esc(it.shelf_name || '') + '</span></span>' +
-    '</button>';
-  }
-  function slotHTML(){
-    return '<button class="slot" type="button" id="slotBtn"><span class="plus">+</span><span>Пришлите боту скриншот — карточка появится здесь</span></button>';
-  }
-  function wireImages(root){
-    Array.prototype.slice.call(root.querySelectorAll('img[data-fallback]')).forEach(function(im){
-      if(im.getAttribute('data-bound')) return;
-      im.setAttribute('data-bound', '1');
-      im.addEventListener('error', function(){
-        var fb = im.getAttribute('data-fallback');
-        if(fb && im.src.indexOf('/api/fallback/') === -1){ im.src = fb; return; }
-        var ph = document.createElement('span'); ph.className = 'img-ph'; ph.textContent = im.getAttribute('data-label') || '?';
-        if(im.parentNode) im.parentNode.replaceChild(ph, im);
-      });
-    });
-  }
-  function parsePriceNum(p){
-    var m = String(p || '').replace(/\s+/g, '').match(/(\d+(?:[.,]\d+)?)/);
-    return m ? parseFloat(m[1].replace(',', '.')) : null;
-  }
-  function visibleItems(){
-    var q = (state.search || '').trim().toLowerCase().replace(/ё/g, 'е');
-    var list = state.items.filter(function(it){
-      if(state.filter !== 'all' && it.shelf_id !== state.filter) return false;
-      if(state.kindFilter !== 'all' && it.kind !== state.kindFilter) return false;
-      if(q){
-        var hay = [it.title, it.subtitle, it.overview, it.shelf_name, it.source_label].join(' ').toLowerCase().replace(/ё/g, 'е');
-        if(hay.indexOf(q) === -1) return false;
-      }
-      return true;
-    });
-    if(state.sortBy === 'title'){
-      list.sort(function(a, b){ return String(a.title || '').localeCompare(String(b.title || ''), 'ru'); });
-    } else if(state.sortBy === 'rating'){
-      list.sort(function(a, b){ return (parseFloat(b.rating) || -1) - (parseFloat(a.rating) || -1); });
-    } else if(state.sortBy === 'price_asc' || state.sortBy === 'price_desc'){
-      list.sort(function(a, b){
-        var pa = parsePriceNum(a.price), pb = parsePriceNum(b.price);
-        if(pa == null && pb == null) return 0;
-        if(pa == null) return 1;
-        if(pb == null) return -1;
-        return state.sortBy === 'price_asc' ? pa - pb : pb - pa;
-      });
-    }
-    return list;
-  }
-  function syncBulkShelfSelect(){
-    var sel = $('#bulkShelfSelect');
-    if(!sel) return;
-    var prev = sel.value;
-    sel.innerHTML = state.shelves.map(function(s){
-      return '<option value="' + s.id + '">' + esc(s.name) + '</option>';
-    }).join('');
-    if(prev && state.shelves.some(function(s){ return String(s.id) === prev; })) sel.value = prev;
-  }
-  function updateBulkBar(){
-    var bar = $('#bulkBar'), btn = $('#selectModeBtn'), cntEl = $('#bulkCount'), delBtn = $('#bulkDeleteBtn'), mvBtn = $('#bulkMoveBtn');
-    if(btn){ btn.classList.toggle('active', state.selectMode); btn.setAttribute('aria-pressed', state.selectMode ? 'true' : 'false'); }
-    shelfEl.classList.toggle('select-mode', state.selectMode);
-    if(!bar) return;
-    bar.hidden = !state.selectMode;
-    syncBulkShelfSelect();
-    if(cntEl) cntEl.textContent = String(state.selectedIds.length);
-    if(delBtn) delBtn.disabled = state.selectedIds.length === 0;
-    if(mvBtn) mvBtn.disabled = state.selectedIds.length === 0 || !state.shelves.length;
-  }
-  function syncGridPick(){
-    $$('#gridPick .grid-btn').forEach(function(btn){
-      btn.classList.toggle('active', btn.dataset.cols === state.gridCols);
-    });
-  }
-  function resolveCols(containerWidth){
-    if(state.gridCols !== 'auto'){
-      var fixed = parseInt(state.gridCols, 10);
-      if(containerWidth <= 520) return Math.min(fixed, 3);
-      if(containerWidth <= 760) return Math.min(fixed, 4);
-      return fixed;
-    }
-    return Math.max(1, Math.min(4, Math.floor((containerWidth + 16) / 172)));
-  }
-  function renderShelf(preserveScroll){
-    var keepY = preserveScroll ? window.scrollY : null;
-    var items = visibleItems();
-    shelfEl.innerHTML = '';
-    syncGridPick();
-    var w = shelfEl.clientWidth || 620;
-    var cols = resolveCols(w);
-    shelfEl.classList.toggle('compact-grid', cols >= 5);
-    if(!items.length){
-      var row0 = document.createElement('div');
-      row0.className = 'shelf-row';
-      row0.innerHTML = '<div class="cards" style="grid-template-columns:minmax(0,214px)">' + slotHTML() + '</div><div class="plank"></div>';
-      shelfEl.appendChild(row0);
-      if(keepY != null) window.scrollTo(0, keepY);
-      return;
-    }
-    var gap = cols >= 6 ? 10 : (cols >= 5 ? 12 : 18);
-    for(var i = 0; i < items.length; i += cols){
-      var chunk = items.slice(i, i + cols);
-      var last = i + cols >= items.length;
-      var row = document.createElement('div');
-      row.className = 'shelf-row';
-      var cells = chunk.map(cardHTML).join('');
-      if(last && chunk.length < cols) cells += slotHTML();
-      row.innerHTML = '<div class="cards" style="gap:' + gap + 'px;grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + cells + '</div><div class="plank"></div>';
-      shelfEl.appendChild(row);
-    }
-    wireImages(shelfEl);
+  return Math.max(1, Math.min(4, Math.floor((containerWidth + 16) / 172)));
+}
+function renderShelf(preserveScroll){
+  var keepY = preserveScroll ? window.scrollY : null;
+  var items = visibleItems();
+  shelfEl.innerHTML = '';
+  syncGridPick();
+  var w = shelfEl.clientWidth || 620;
+  var cols = resolveCols(w);
+  shelfEl.classList.toggle('compact-grid', cols >= 5);
+  if(!items.length){
+    var row0 = document.createElement('div');
+    row0.className = 'shelf-row';
+    row0.innerHTML = '<div class="cards" style="grid-template-columns:minmax(0,214px)">' + slotHTML() + '</div><div class="plank"></div>';
+    shelfEl.appendChild(row0);
     if(keepY != null) window.scrollTo(0, keepY);
+    return;
   }
-  function renderAll(){ renderTabs(); renderShelf(false); }
+  var gap = cols >= 6 ? 10 : (cols >= 5 ? 12 : 18);
+  for(var i = 0; i < items.length; i += cols){
+    var chunk = items.slice(i, i + cols);
+    var last = i + cols >= items.length;
+    var row = document.createElement('div');
+    row.className = 'shelf-row';
+    var cells = chunk.map(cardHTML).join('');
+    if(last && chunk.length < cols) cells += slotHTML();
+    row.innerHTML = '<div class="cards" style="gap:' + gap + 'px;grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + cells + '</div><div class="plank"></div>';
+    shelfEl.appendChild(row);
+  }
+  wireImages(shelfEl);
+  if(keepY != null) window.scrollTo(0, keepY);
+}
+function renderAll(){ renderTabs(); renderShelf(false); }
 
-  var topProgEl = $('#topProgress'), topProgBar = $('#topProgressBar');
-  var jobProgEl = $('#jobProgress'), jobProgLabel = $('#jobProgressLabel'), jobProgMeta = $('#jobProgressMeta'), jobProgFill = $('#jobProgressFill');
-  var topProgTimer = null;
-  function startTopProgress(){
-    if(!topProgEl || !topProgBar) return;
-    clearTimeout(topProgTimer); topProgEl.classList.add('active'); topProgBar.style.width = '28%';
-    topProgTimer = setTimeout(function(){ topProgBar.style.width = '72%'; }, 450);
-  }
-  function finishTopProgress(){
-    if(!topProgEl || !topProgBar) return;
-    clearTimeout(topProgTimer); topProgBar.style.width = '100%';
-    topProgTimer = setTimeout(function(){ topProgEl.classList.remove('active'); topProgBar.style.width = '0%'; }, 240);
-  }
-  function showJobProgress(label, done, total){
-    if(!jobProgEl) return;
-    var pct = Math.max(0, Math.min(100, Math.round((done / Math.max(1, total || 1)) * 100)));
-    jobProgEl.hidden = false; jobProgLabel.textContent = label; jobProgMeta.textContent = done + ' / ' + total + ' (' + pct + '%)'; jobProgFill.style.width = pct + '%';
-  }
-  function hideJobProgress(){ if(jobProgEl){ jobProgEl.hidden = true; jobProgFill.style.width = '0%'; } }
+var topProgEl = $('#topProgress'), topProgBar = $('#topProgressBar');
+var jobProgEl = $('#jobProgress'), jobProgLabel = $('#jobProgressLabel'), jobProgMeta = $('#jobProgressMeta'), jobProgFill = $('#jobProgressFill');
+var topProgTimer = null;
+function startTopProgress(){
+  if(!topProgEl || !topProgBar) return;
+  clearTimeout(topProgTimer); topProgEl.classList.add('active'); topProgBar.style.width = '28%';
+  topProgTimer = setTimeout(function(){ topProgBar.style.width = '72%'; }, 450);
+}
+function finishTopProgress(){
+  if(!topProgEl || !topProgBar) return;
+  clearTimeout(topProgTimer); topProgBar.style.width = '100%';
+  topProgTimer = setTimeout(function(){ topProgEl.classList.remove('active'); topProgBar.style.width = '0%'; }, 240);
+}
+function showJobProgress(label, done, total){
+  if(!jobProgEl) return;
+  var pct = Math.max(0, Math.min(100, Math.round((done / Math.max(1, total || 1)) * 100)));
+  jobProgEl.hidden = false; jobProgLabel.textContent = label; jobProgMeta.textContent = done + '/' + total + ' (' + pct + '%)'; jobProgFill.style.width = pct + '%';
+}
+function hideJobProgress(){ if(jobProgEl){ jobProgEl.hidden = true; jobProgFill.style.width = '0%'; } }
 
-  async function refresh(){
-    if(!state.user) return;
-    startTopProgress();
-    try {
-      var res = await Promise.all([api('/api/items'), api('/api/shelves'), api('/api/me')]);
-      var items = res[0].items || [], shelves = res[1].shelves || [], me = res[2];
-      if(JSON.stringify(me.user) !== JSON.stringify(state.user)){
-        state.user = me.user; state.cfg.bot_username = me.bot_username || ''; applyUserUI();
-      }
-      var sig = dataSig(items, shelves);
-      if(sig !== state.lastDataSig){
-        state.lastDataSig = sig; state.items = items; state.shelves = shelves;
-        if(state.filter !== 'all' && !shelves.some(function(s){ return s.id === state.filter; })) state.filter = 'all';
-        var valid = {}; items.forEach(function(x){ valid[x.id] = 1; });
-        state.selectedIds = state.selectedIds.filter(function(id){ return valid[id]; });
-        renderTabs(); renderShelf(true); updateBulkBar();
-        if(!overlay.hidden && modalId != null && !items.some(function(x){ return x.id === modalId; })) closeModal(true);
-        if(managerOpen) openManager();
-      }
-    } catch(e){
-      if(e.code === 'auth'){ stopPolling(); state.user = null; applyUserUI(); showGate('Сессия истекла — войдите снова.'); }
-    } finally {
-      finishTopProgress();
+async function refresh(){
+  if(!state.user) return;
+  startTopProgress();
+  try {
+    var res = await Promise.all([api('/api/items'), api('/api/shelves'), api('/api/me')]);
+    var items = res[0].items || [], shelves = res[1].shelves || [], me = res[2];
+    if(JSON.stringify(me.user) !== JSON.stringify(state.user)){
+      state.user = me.user; state.cfg.bot_username = me.bot_username || ''; applyUserUI();
     }
-  }
-  function startPolling(){
-    stopPolling();
-    state.pollTimer = setInterval(function(){ if(document.visibilityState === 'visible' && overlay.hidden) refresh(); }, 25000);
-  }
-  function stopPolling(){ if(state.pollTimer){ clearInterval(state.pollTimer); state.pollTimer = null; } }
-
-  function linkChips(list){
-    return (list || []).map(function(l){
-      var href = safeUrl(l && l.url);
-      return href ? '<a class="buy-chip" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(l.label || 'Ссылка') + ' ↗</a>' : '';
-    }).join('');
-  }
-  function openModal(id){
-    var it = state.items.filter(function(x){ return x.id === id; })[0];
-    if(!it) return;
-    modalId = id; managerOpen = false; lastFocus = document.activeElement;
-    sheet.className = 'sheet';
-    var factsList = (it.facts || []).slice();
-    if(it.price) factsList.unshift(['Цена', it.price]);
-    var facts = factsList.map(function(p){ return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('');
-    var isCatalogMedia = (it.kind === 'movie' || it.kind === 'series');
-    var rawWatch = isCatalogMedia ? watchLinksForTitle(it.title) : (it.kind === 'video' ? videoWatchLinks(it) : (it.watch_links || []));
-    var watchHtml = linkChips(rawWatch), buyHtml = linkChips(it.buy_links);
-    var shelfBox = '';
-    if(state.shelves.length){
-      var opts = state.shelves.map(function(s){ return '<option value="' + s.id + '"' + (it.shelf_id === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
-      shelfBox = '<div class="ov-shelf"><label class="kicker" for="ovShelf">Полка</label><select id="ovShelf" class="shelf-select">' + opts + '</select></div>';
+    var sig = dataSig(items, shelves);
+    if(sig !== state.lastDataSig){
+      state.lastDataSig = sig; state.items = items; state.shelves = shelves;
+      if(state.filter !== 'all' && !shelves.some(function(s){ return s.id === state.filter; })) state.filter = 'all';
+      var valid = {}; items.forEach(function(x){ valid[x.id] = 1; });
+      state.selectedIds = state.selectedIds.filter(function(id){ return valid[id]; });
+      renderTabs(); renderShelf(true); updateBulkBar();
+      if(!overlay.hidden && modalId != null && !items.some(function(x){ return x.id === modalId; })) closeModal(true);
     }
-    var safeSrc = safeUrl(it.source_url);
-    var sourceBtn = (safeSrc && !isCatalogMedia && it.kind !== 'video' && !isTmdbUrl(safeSrc))
-      ? '<a class="btn ghost" href="' + esc(safeSrc) + '" target="_blank" rel="noopener noreferrer">Источник ↗</a>' : '';
-    var label = (it.title || '?').charAt(0).toUpperCase();
-    var shot = it.has_shot ? '<div class="ov-shot-label">ваш скриншот</div><div class="ov-shot"><img src="/api/shot/' + it.id + '" alt="" loading="lazy"></div>' : '';
-    sheet.innerHTML =
-      '<button class="ov-close" type="button" id="ovClose">✕</button>' +
-      '<div class="ov-left"><div class="ov-poster"><img src="' + esc(it.poster) + '" alt="" data-fallback="' + esc(it.fallback) + '" data-label="' + esc(label) + '"></div>' + shot + '</div>' +
-      '<div class="ov-right">' +
-        '<div class="kicker">' + esc(KIND[it.kind] || 'Вещь') + '</div><h2>' + esc(it.title) + '</h2>' +
-        '<p class="ov-meta">' + esc(it.subtitle || '') + '</p>' +
-        (it.overview ? '<p class="ov-desc">' + esc(it.overview) + '</p>' : '') +
-        (facts ? '<dl class="facts">' + facts + '</dl>' : '') +
-        (watchHtml ? '<div class="buy-links"><span class="lbl">Смотреть</span>' + watchHtml + '</div>' : '') +
-        (buyHtml ? '<div class="buy-links"><span class="lbl">Купить</span>' + buyHtml + '</div>' : '') +
-        shelfBox +
-        '<div class="ov-actions">' +
-          '<button class="btn" type="button" id="ovEdit">Редактировать</button>' +
-          '<button class="btn danger" type="button" id="ovRemove">Убрать с полки</button>' +
-          sourceBtn + '<button class="btn ghost" type="button" id="ovClose2">Закрыть</button>' +
-        '</div>' +
-      '</div>';
-    overlay.hidden = false;
-    wireImages(sheet);
-  }
-  function closeModal(skipFocus){
-    if(overlay.hidden) return;
-    overlay.hidden = true; modalId = null; managerOpen = false; sheet.className = 'sheet';
-    if(!skipFocus && lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch(e){}
-    lastFocus = null;
-  }
+    if(managerOpen) openManager();
+  } catch(e){
+    if(e.code === 'auth'){ stopPolling(); state.user = null; applyUserUI(); showGate('Сессия истекла — войдите снова.'); }
+  } finally { finishTopProgress(); }
+}
+function startPolling(){
+  stopPolling();
+  state.pollTimer = setInterval(function(){ if(document.visibilityState === 'visible' && overlay.hidden) refresh(); }, 25000);
+}
+function stopPolling(){ if(state.pollTimer){ clearInterval(state.pollTimer); state.pollTimer = null; } }
 
-  function openAccountSettingsSheet(){
-    managerOpen = false; modalId = null; sheet.className = 'sheet edit-sheet';
-    var curLogin = (state.user && state.user.username) ? state.user.username : '';
-    sheet.innerHTML =
-      '<button class="ov-close" type="button" id="ovClose">✕</button>' +
-      '<h2 class="mgr-title">Учётная запись</h2>' +
-      '<form id="accLoginForm" class="edit-form">' +
-        '<label>Логин (латиница, 3–24 символа)<input id="newLogin" pattern="[A-Za-z0-9_-]{3,24}" value="' + esc(curLogin) + '" required></label>' +
-        '<div class="edit-actions"><button class="btn" type="submit">Сохранить логин</button></div>' +
-      '</form>' +
-      '<form id="passForm" class="edit-form" style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--line-soft)">' +
-        '<label>Текущий пароль<input id="curPass" type="password" required></label>' +
-        '<label>Новый пароль<input id="newPass" type="password" minlength="6" required></label>' +
-        '<label>Новый пароль ещё раз<input id="newPass2" type="password" minlength="6" required></label>' +
-        '<div class="edit-actions"><button class="btn" type="submit">Сменить пароль</button></div>' +
-      '</form>' +
-      '<div class="edit-actions" style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--line-soft)">' +
-        '<button class="btn ghost" type="button" id="accLogoutAllBtn">Выйти со всех устройств</button>' +
+function linkChips(list){
+  return (list || []).map(function(l){
+    var href = safeUrl(l && l.url);
+    return href ? '<a class="buy-chip" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(l.label || 'Ссылка') + '</a>' : '';
+  }).join('');
+}
+
+function openModal(id){
+  var it = state.items.filter(function(x){ return x.id === id; })[0];
+  if(!it) return;
+  modalId = id; managerOpen = false; lastFocus = document.activeElement;
+  sheet.className = 'sheet';
+  var factsList = (it.facts || []).slice();
+  if(it.price) factsList.unshift(['Цена', it.price]);
+  var facts = factsList.map(function(p){ return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('');
+  var isCatalogMedia = (it.kind === 'movie' || it.kind === 'series');
+  var rawWatch = isCatalogMedia ? watchLinksForTitle(it.title) : (it.kind === 'video' ? videoWatchLinks(it) : (it.watch_links || []));
+  var watchHtml = linkChips(rawWatch), buyHtml = linkChips(it.buy_links);
+  var shelfBox = '';
+  if(state.shelves.length){
+    var opts = state.shelves.map(function(s){ return '<option value="' + s.id + '"' + (it.shelf_id === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
+    shelfBox = '<div class="ov-shelf"><label class="kicker" for="ovShelf">Полка</label><select id="ovShelf" class="shelf-select">' + opts + '</select></div>';
+  }
+  var safeSrc = safeUrl(it.source_url);
+  var sourceBtn = (safeSrc && !isCatalogMedia && it.kind !== 'video' && !isTmdbUrl(safeSrc))
+    ? '<a class="btn ghost" href="' + esc(safeSrc) + '" target="_blank" rel="noopener noreferrer">Источник ↗</a>' : '';
+  var label = (it.title || '?').charAt(0).toUpperCase();
+  var shot = it.has_shot ? '<div class="ov-shot-label">ваш скриншот</div><div class="ov-shot"><img src="/api/shot/' + it.id + '" alt="" loading="lazy"></div>' : '';
+  sheet.innerHTML =
+    '<button class="ov-close" type="button" id="ovClose">×</button>' +
+    '<div class="ov-left"><div class="ov-poster"><img src="' + esc(it.poster) + '" alt="" data-fallback="' + esc(it.fallback) + '" data-label="' + esc(label) + '"></div>' + shot + '</div>' +
+    '<div class="ov-right">' +
+      '<div class="kicker">' + esc(KIND[it.kind] || 'Вещь') + '</div>' +
+      '<h2>' + esc(it.title) + '</h2>' +
+      '<p class="ov-meta">' + esc(it.subtitle || '') + '</p>' +
+      (it.overview ? '<p class="ov-desc">' + esc(it.overview) + '</p>' : '') +
+      (facts ? '<dl class="facts">' + facts + '</dl>' : '') +
+      (watchHtml ? '<div class="buy-links"><span class="lbl">Смотреть</span>' + watchHtml + '</div>' : '') +
+      (buyHtml ? '<div class="buy-links"><span class="lbl">Купить</span>' + buyHtml + '</div>' : '') +
+      shelfBox +
+      '<div class="ov-actions">' +
+        '<button class="btn" type="button" id="ovEdit">Редактировать</button>' +
+        '<button class="btn danger" type="button" id="ovRemove">Убрать с полки</button>' +
+        sourceBtn +
+        '<button class="btn ghost" type="button" id="ovClose2">Закрыть</button>' +
       '</div>' +
-      '<form id="delAccForm" class="edit-form" style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--line-soft)">' +
-        '<p class="ov-meta">Все полки и карточки будут удалены безвозвратно.</p>' +
-        '<label>Подтвердите паролем для удаления<input id="delAccPass" type="password" required></label>' +
-        '<div class="edit-actions"><button class="btn danger" type="submit">Удалить аккаунт</button><button class="btn ghost" type="button" id="ovClose2">Закрыть</button></div>' +
-      '</form>';
-    overlay.hidden = false;
-  }
+    '</div>';
+  overlay.hidden = false;
+  wireImages(sheet);
+}
 
-  function openEdit(id){
-    var it = state.items.filter(function(x){ return x.id === id; })[0];
-    if(!it) return;
-    modalId = id; managerOpen = false; sheet.className = 'sheet edit-sheet';
-    var kindOpts = [['movie','Фильм'],['series','Сериал'],['game','Игра'],['product','Товар'],['video','Видео']].map(function(k){
-      return '<option value="' + k[0] + '"' + (it.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>';
-    }).join('');
-    var shelfOpts = state.shelves.map(function(s){ return '<option value="' + s.id + '"' + (it.shelf_id === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
-    sheet.innerHTML =
-      '<button class="ov-close" type="button" id="ovClose">✕</button>' +
-      '<h2 class="mgr-title">Редактировать карточку</h2>' +
-      '<form id="editForm" class="edit-form">' +
-        '<label>Название<input id="edTitle" maxlength="200" value="' + esc(it.title) + '"></label>' +
-        '<label>Подзаголовок<input id="edSubtitle" maxlength="300" value="' + esc(it.subtitle || '') + '"></label>' +
-        '<label>Описание<textarea id="edOverview" rows="4" maxlength="3000">' + esc(it.overview || '') + '</textarea></label>' +
-        '<div class="edit-row"><label>Цена<input id="edPrice" value="' + esc(it.price || '') + '"></label><label>Тип<select id="edKind">' + kindOpts + '</select></label></div>' +
-        (state.shelves.length ? '<label>Полка<select id="edShelf">' + shelfOpts + '</select></label>' : '') +
-        '<div class="edit-actions"><button class="btn" type="submit">Сохранить</button><button class="btn ghost" type="button" id="edCancel">Отмена</button></div>' +
-      '</form>';
-    overlay.hidden = false;
-  }
-  async function saveEdit(){
-    var it = state.items.filter(function(x){ return x.id === modalId; })[0];
-    if(!it) return;
-    var payload = { title: $('#edTitle').value, subtitle: $('#edSubtitle').value, overview: $('#edOverview').value, price: $('#edPrice').value, kind: $('#edKind').value };
-    var sel = $('#edShelf');
-    if(sel && sel.value) payload.shelf_id = parseInt(sel.value, 10);
-    await api('/api/items/' + it.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    await refresh(); openModal(it.id); toast('Сохранено');
-  }
-  async function removeItem(id){
-    await api('/api/items/' + id, { method: 'DELETE' });
-    closeModal(true); toast('Убрано с полки'); await refresh();
-  }
-  async function moveItem(id, shelfId){
-    await api('/api/items/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shelf_id: shelfId }) });
-    closeModal(true); toast('Перенесено'); await refresh();
-  }
-  function openManager(){
-    managerOpen = true; modalId = null; sheet.className = 'sheet mgr-sheet';
-    var list = state.shelves.map(function(s){
-      return '<div class="mgr-row" data-id="' + s.id + '"><input type="text" maxlength="40" value="' + esc(s.name) + '"><button class="mgr-btn" type="button" data-save>Сохранить</button><button class="mgr-btn danger" type="button" data-del>Удалить</button></div>';
-    }).join('');
-    sheet.innerHTML = '<button class="ov-close" type="button" id="ovClose">✕</button><h2 class="mgr-title">Полки</h2>' +
-      (list || '<p class="mgr-empty">Полок пока нет.</p>') +
-      '<form class="mgr-add" id="mgrAdd"><input type="text" maxlength="40" placeholder="Название новой полки"><button class="mgr-btn primary" type="submit">Создать</button></form>';
-    overlay.hidden = false;
-  }
-  async function openAdmin(){
-    managerOpen = false; modalId = null; sheet.className = 'sheet admin-sheet';
-    sheet.innerHTML = '<button class="ov-close" type="button" id="ovClose">✕</button><h2 class="mgr-title">Администрирование</h2><h3 class="adm-h">Пользователи</h3><div class="adm-list" id="admUsers">Загрузка…</div><h3 class="adm-h">Действия</h3><div class="adm-list" id="admLogs">Загрузка…</div>';
-    overlay.hidden = false;
-    var res = await Promise.all([api('/api/admin/users'), api('/api/admin/logs?limit=150')]);
-    $('#admUsers').innerHTML = (res[0].users || []).map(function(u){
-      return '<div class="adm-user"><b>' + esc(u.username) + '</b> ' + (u.is_admin ? '<span class="adm-badge">админ</span>' : '') + '<div class="adm-meta">карточек: ' + u.item_count + ' · tg: ' + (u.tg_linked ? 'да' : 'нет') + '</div></div>';
-    }).join('') || '—';
-    $('#admLogs').innerHTML = (res[1].logs || []).map(function(l){
-      return '<div class="adm-log"><span class="adm-time">' + esc(l.created_at || '') + '</span><b>' + esc(l.username || '—') + '</b> — ' + esc(ACTIONS[l.action] || l.action) + '</div>';
-    }).join('') || '—';
-  }
+function closeModal(skipFocus){
+  if(overlay.hidden) return;
+  overlay.hidden = true; modalId = null; managerOpen = false; sheet.className = 'sheet';
+  if(!skipFocus && lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch(e){}
+  lastFocus = null;
+}
 
-  $('#themeSelect').addEventListener('change', function(e){ applyTheme(e.target.value); });
-  $('#logoutBtn').addEventListener('click', async function(){
-    stopPolling(); closeModal(true);
-    try { await api('/api/logout', { method: 'POST' }); } catch(e){}
-    state.user = null; state.items = []; state.shelves = []; state.lastDataSig = null; state.filter = 'all';
-    applyUserUI(); showGate('');
-  });
-  $('#refreshBtn').addEventListener('click', async function(){ await refresh(); toast('Обновлено'); });
-  $('#selectModeBtn').addEventListener('click', function(){
-    state.selectMode = !state.selectMode;
-    if(!state.selectMode) state.selectedIds = [];
-    renderShelf(true); updateBulkBar();
-  });
-  $('#shelvesBtn').addEventListener('click', openManager);
-  $('#adminBtn').addEventListener('click', openAdmin);
-  $('#bulkSelectAllBtn').addEventListener('click', function(){
-    state.selectedIds = visibleItems().map(function(it){ return it.id; });
-    renderShelf(true); updateBulkBar();
-  });
-  $('#bulkClearBtn').addEventListener('click', function(){ state.selectedIds = []; renderShelf(true); updateBulkBar(); });
-  $('#searchInput').addEventListener('input', function(e){
-    state.search = e.target.value || '';
-    renderShelf(false);
-  });
-  $('#kindFilter').addEventListener('change', function(e){
-    state.kindFilter = e.target.value || 'all';
-    renderShelf(false);
-  });
-  $('#sortSelect').addEventListener('change', function(e){
-    state.sortBy = e.target.value || 'new';
-    renderShelf(false);
-  });
-  $('#gridPick').addEventListener('click', function(e){
-    var btn = e.target.closest('.grid-btn');
-    if(!btn) return;
-    state.gridCols = btn.dataset.cols || 'auto';
-    try { localStorage.setItem('polka_grid_cols', state.gridCols); } catch(err){}
-    renderShelf(true);
-  });
-  $('#bulkMoveBtn').addEventListener('click', async function(){
-    var sel = $('#bulkShelfSelect');
-    var targetShelfId = sel ? parseInt(sel.value, 10) : 0;
-    var ids = state.selectedIds.slice();
-    if(!ids.length || !targetShelfId) return;
-    var failed = 0;
-    showJobProgress('Переношу карточки…', 0, ids.length);
-    for(var i = 0; i < ids.length; i++){
-      try {
-        await api('/api/items/' + ids[i], {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ shelf_id: targetShelfId })
-        });
-      } catch(e){ failed++; }
-      showJobProgress('Переношу карточки…', i + 1, ids.length);
-    }
-    state.selectedIds = []; state.selectMode = false; await refresh(); updateBulkBar();
-    setTimeout(hideJobProgress, 600);
-    toast(failed ? ('Перенесено с ошибками: ' + failed) : 'Перенесено');
-  });
-  $('#bulkDeleteBtn').addEventListener('click', async function(){
-    var ids = state.selectedIds.slice();
-    if(!ids.length || !window.confirm('Удалить выбранные карточки (' + ids.length + ')?')) return;
-    var failed = 0;
-    showJobProgress('Удаляю карточки…', 0, ids.length);
-    for(var i = 0; i < ids.length; i++){
-      try { await api('/api/items/' + ids[i], { method: 'DELETE' }); } catch(e){ failed++; }
-      showJobProgress('Удаляю карточки…', i + 1, ids.length);
-    }
-    state.selectedIds = []; state.selectMode = false; await refresh(); updateBulkBar();
-    setTimeout(hideJobProgress, 600);
-    toast(failed ? ('Удалено с ошибками: ' + failed) : 'Удалено');
-  });
-  $('#bulkDoneBtn').addEventListener('click', function(){ state.selectMode = false; state.selectedIds = []; renderShelf(true); updateBulkBar(); });
-  $('#side').addEventListener('click', function(e){
-    if(e.target.closest('#tgLinkBtn')) connectTelegram();
-    if(e.target.closest('#accSettingsBtn')) openAccountSettingsSheet();
-  });
-  tabsEl.addEventListener('click', function(e){
-    var tab = e.target.closest('.tab');
-    if(!tab) return;
-    state.filter = tab.dataset.filter === 'all' ? 'all' : parseInt(tab.dataset.filter, 10);
-    if(state.selectMode) state.selectedIds = [];
-    renderTabs(); renderShelf(false); updateBulkBar();
-  });
-  shelfEl.addEventListener('click', function(e){
-    var card = e.target.closest('.card');
-    if(card){
-      var cid = parseInt(card.dataset.id, 10);
-      if(state.selectMode){
-        var idx = state.selectedIds.indexOf(cid);
-        if(idx >= 0) state.selectedIds.splice(idx, 1); else state.selectedIds.push(cid);
-        renderShelf(true); updateBulkBar();
-      } else openModal(cid);
-      return;
-    }
-    if(e.target.closest('#slotBtn') && state.cfg.bot_username){
-      window.open('https://t.me/' + encodeURIComponent(state.cfg.bot_username), '_blank', 'noopener');
-    }
-  });
-  overlay.addEventListener('click', function(e){ if(e.target === overlay) closeModal(); });
-  sheet.addEventListener('click', async function(e){
-    if(e.target.closest('#ovClose') || e.target.closest('#ovClose2')){ closeModal(); return; }
-    if(e.target.closest('#edCancel') && modalId != null){ openModal(modalId); return; }
-    if(managerOpen){
-      var row = e.target.closest('.mgr-row');
-      if(row){
-        var sid = parseInt(row.dataset.id, 10);
-        if(e.target.closest('[data-save]')){
-          await api('/api/shelves/' + sid, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: row.querySelector('input').value.trim() }) });
-          await refresh(); openManager(); toast('Сохранено');
-        }
-        if(e.target.closest('[data-del]')){
-          await api('/api/shelves/' + sid, { method: 'DELETE' });
-          await refresh(); openManager(); toast('Полка удалена');
-        }
-      }
-      return;
-    }
-    if(e.target.closest('#ovEdit') && modalId != null) openEdit(modalId);
-    if(e.target.closest('#ovRemove') && modalId != null) await removeItem(modalId);
-    if(e.target.closest('#accLogoutAllBtn')){
-      await api('/api/account/sessions/revoke', { method: 'POST' });
-      stopPolling(); closeModal(true); state.user = null; applyUserUI();
-      showGate('Сессии сброшены — войдите снова.');
-    }
-  });
-  sheet.addEventListener('change', async function(e){
-    if(!managerOpen && e.target && e.target.id === 'ovShelf' && modalId != null){
-      await moveItem(modalId, parseInt(e.target.value, 10));
-    }
-  });
-  sheet.addEventListener('submit', async function(e){
-    e.preventDefault();
-    var id = e.target && e.target.id;
+function openAccountSettingsSheet(){
+  managerOpen = false; modalId = null; sheet.className = 'sheet edit-sheet';
+  var curLogin = (state.user && state.user.username) ? state.user.username : '';
+  sheet.innerHTML =
+    '<button class="ov-close" type="button" id="ovClose">×</button>' +
+    '<h2 class="mgr-title">Учётная запись</h2>' +
+    '<form id="accLoginForm" class="edit-form">' +
+      '<label>Логин (латиница, 3-24 символа)<input id="newLogin" pattern="[A-Za-z0-9_-]{3,24}" value="' + esc(curLogin) + '" required></label>' +
+      '<div class="edit-actions"><button class="btn" type="submit">Сохранить логин</button></div>' +
+    '</form>' +
+    '<form id="passForm" class="edit-form" style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--line-soft)">' +
+      '<label>Текущий пароль<input id="curPass" type="password" required></label>' +
+      '<label>Новый пароль<input id="newPass" type="password" minlength="6" required></label>' +
+      '<label>Новый пароль ещё раз<input id="newPass2" type="password" minlength="6" required></label>' +
+      '<div class="edit-actions"><button class="btn" type="submit">Сменить пароль</button></div>' +
+    '</form>' +
+    '<div class="edit-actions" style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--line-soft)">' +
+      '<button class="btn ghost" type="button" id="accLogoutAllBtn">Выйти со всех устройств</button>' +
+    '</div>' +
+    '<form id="delAccForm" class="edit-form" style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--line-soft)">' +
+      '<p class="ov-meta">Все полки и карточки будут удалены безвозвратно.</p>' +
+      '<label>Подтвердите паролем для удаления<input id="delAccPass" type="password" required></label>' +
+      '<div class="edit-actions"><button class="btn danger" type="submit">Удалить аккаунт</button><button class="btn ghost" type="button" id="ovClose2">Закрыть</button></div>' +
+    '</form>';
+  overlay.hidden = false;
+}
+
+function openEdit(id){
+  var it = state.items.filter(function(x){ return x.id === id; })[0];
+  if(!it) return;
+  modalId = id; managerOpen = false; sheet.className = 'sheet edit-sheet';
+  var kindOpts = [['movie', 'Фильм'], ['series', 'Сериал'], ['game', 'Игра'], ['product', 'Товар'], ['video', 'Видео']].map(function(k){
+    return '<option value="' + k[0] + '"' + (it.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>';
+  }).join('');
+  var shelfOpts = state.shelves.map(function(s){
+    return '<option value="' + s.id + '"' + (it.shelf_id === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+  }).join('');
+  sheet.innerHTML =
+    '<button class="ov-close" type="button" id="ovClose">×</button>' +
+    '<h2 class="mgr-title">Редактировать карточку</h2>' +
+    '<form id="editForm" class="edit-form">' +
+      '<label>Название<input id="edTitle" maxlength="200" value="' + esc(it.title) + '"></label>' +
+      '<label>Подзаголовок<input id="edSubtitle" maxlength="300" value="' + esc(it.subtitle || '') + '"></label>' +
+      '<label>Описание<textarea id="edOverview" rows="4" maxlength="3000">' + esc(it.overview || '') + '</textarea></label>' +
+      '<div class="edit-row"><label>Цена<input id="edPrice" value="' + esc(it.price || '') + '"></label><label>Тип<select id="edKind">' + kindOpts + '</select></label></div>' +
+      (state.shelves.length ? '<label>Полка<select id="edShelf">' + shelfOpts + '</select></label>' : '') +
+      '<div class="edit-actions"><button class="btn" type="submit">Сохранить</button><button class="btn ghost" type="button" id="edCancel">Отмена</button></div>' +
+    '</form>';
+  overlay.hidden = false;
+}
+
+async function saveEdit(){
+  var it = state.items.filter(function(x){ return x.id === modalId; })[0];
+  if(!it) return;
+  var payload = { title: $('#edTitle').value, subtitle: $('#edSubtitle').value, overview: $('#edOverview').value, price: $('#edPrice').value, kind: $('#edKind').value };
+  var sel = $('#edShelf');
+  if(sel && sel.value) payload.shelf_id = parseInt(sel.value, 10);
+  await api('/api/items/' + it.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  await refresh(); openModal(it.id); toast('Сохранено');
+}
+async function removeItem(id){
+  await api('/api/items/' + id, { method: 'DELETE' });
+  closeModal(true); toast('Убрано с полки'); await refresh();
+}
+async function moveItem(id, shelfId){
+  await api('/api/items/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shelf_id: shelfId }) });
+  closeModal(true); toast('Перенесено'); await refresh();
+}
+
+function openManager(){
+  managerOpen = true; modalId = null; sheet.className = 'sheet mgr-sheet';
+  var list = state.shelves.map(function(s){
+    return '<div class="mgr-row" data-id="' + s.id + '"><input type="text" maxlength="40" value="' + esc(s.name) + '"><button class="mgr-btn" type="button" data-save>Сохранить</button><button class="mgr-btn danger" type="button" data-del>Удалить</button></div>';
+  }).join('');
+  sheet.innerHTML = '<button class="ov-close" type="button" id="ovClose">×</button><h2 class="mgr-title">Полки</h2>' +
+    (list || '<p class="mgr-empty">Полок пока нет.</p>') +
+    '<form class="mgr-add" id="mgrAdd"><input type="text" maxlength="40" placeholder="Название новой полки"><button class="mgr-btn primary" type="submit">Создать</button></form>';
+  overlay.hidden = false;
+}
+
+async function openAdmin(){
+  managerOpen = false; modalId = null; sheet.className = 'sheet admin-sheet';
+  sheet.innerHTML = '<button class="ov-close" type="button" id="ovClose">×</button><h2 class="mgr-title">Администрирование</h2><h3 class="adm-h">Пользователи</h3><div class="adm-list" id="admUsers">Загрузка...</div><h3 class="adm-h">Действия</h3><div class="adm-list" id="admLogs">Загрузка...</div>';
+  overlay.hidden = false;
+  var res = await Promise.all([api('/api/admin/users'), api('/api/admin/logs?limit=150')]);
+  $('#admUsers').innerHTML = (res[0].users || []).map(function(u){
+    return '<div class="adm-user"><b>' + esc(u.username) + '</b>' + (u.is_admin ? '<span class="adm-badge">админ</span>' : '') + '<div class="adm-meta">карточек: ' + u.item_count + ' · tg: ' + (u.tg_linked ? 'да' : 'нет') + '</div></div>';
+  }).join('') || '—';
+  $('#admLogs').innerHTML = (res[1].logs || []).map(function(l){
+    return '<div class="adm-log"><span class="adm-time">' + esc(l.created_at || '') + '</span><b>' + esc(l.username || '-') + '</b> ' + esc(ACTIONS[l.action] || l.action) + '</div>';
+  }).join('') || '—';
+}
+
+$('#themeSelect').addEventListener('change', function(e){ applyTheme(e.target.value); });
+$('#logoutBtn').addEventListener('click', async function(){
+  stopPolling(); closeModal(true);
+  try { await api('/api/logout', { method: 'POST' }); } catch(e){}
+  state.user = null; state.items = []; state.shelves = []; state.lastDataSig = null; state.filter = 'all';
+  applyUserUI(); showGate('');
+});
+$('#refreshBtn').addEventListener('click', async function(){ await refresh(); toast('Обновлено'); });
+$('#selectModeBtn').addEventListener('click', function(){
+  state.selectMode = !state.selectMode;
+  if(!state.selectMode) state.selectedIds = [];
+  renderShelf(true); updateBulkBar();
+});
+$('#shelvesBtn').addEventListener('click', openManager);
+$('#adminBtn').addEventListener('click', openAdmin);
+$('#bulkSelectAllBtn').addEventListener('click', function(){
+  state.selectedIds = visibleItems().map(function(it){ return it.id; });
+  renderShelf(true); updateBulkBar();
+});
+$('#bulkClearBtn').addEventListener('click', function(){ state.selectedIds = []; renderShelf(true); updateBulkBar(); });
+$('#searchInput').addEventListener('input', function(e){ state.search = e.target.value || ''; renderShelf(false); });
+$('#kindFilter').addEventListener('change', function(e){ state.kindFilter = e.target.value || 'all'; renderShelf(false); });
+$('#sortSelect').addEventListener('change', function(e){ state.sortBy = e.target.value || 'new'; renderShelf(false); });
+$('#gridPick').addEventListener('click', function(e){
+  var btn = e.target.closest('.grid-btn');
+  if(!btn) return;
+  state.gridCols = btn.dataset.cols || 'auto';
+  try { localStorage.setItem('polka_grid_cols', state.gridCols); } catch(err){}
+  renderShelf(true);
+});
+
+$('#bulkMoveBtn').addEventListener('click', async function(){
+  var sel = $('#bulkShelfSelect');
+  var targetShelfId = sel ? parseInt(sel.value, 10) : 0;
+  var ids = state.selectedIds.slice();
+  if(!ids.length || !targetShelfId) return;
+  var failed = 0;
+  showJobProgress('Переношу карточки...', 0, ids.length);
+  for(var i = 0; i < ids.length; i++){
     try {
-      if(id === 'mgrAdd'){
-        var name = (e.target.querySelector('input').value || '').trim();
-        if(!name) return;
-        await api('/api/shelves', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name }) });
-        await refresh(); openManager(); toast('Полка создана');
-      } else if(id === 'editForm'){
-        await saveEdit();
-      } else if(id === 'passForm'){
-        var p1 = $('#newPass').value, p2 = $('#newPass2').value;
-        if(p1 !== p2){ toast('Пароли не совпадают'); return; }
-        await api('/api/account/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current_password: $('#curPass').value, new_password: p1 }) });
-        closeModal(); toast('Пароль изменён');
-      } else if(id === 'delAccForm'){
-        await api('/api/account', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('#delAccPass').value }) });
-        stopPolling(); closeModal(true); state.user = null; applyUserUI(); showGate('Аккаунт удалён');
-      } else if(id === 'accLoginForm'){
-        var nextLogin = ($('#newLogin').value || '').trim();
-        var rLogin = await api('/api/account/username', {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: nextLogin })
-        });
-        if(rLogin && rLogin.user) state.user = rLogin.user;
-        applyUserUI();
-        toast('Логин обновлён');
-      }
-    } catch(err){ toast(err.message || 'Ошибка'); }
-  });
-  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeModal(); });
-  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible' && state.user && overlay.hidden) refresh(); });
-  window.addEventListener('resize', function(){ if(state.user) renderShelf(true); });
-
-  function toast(text){
-    toastEl.textContent = text; toastEl.classList.add('show');
-    if(toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2200);
+      await api('/api/items/' + ids[i], {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shelf_id: targetShelfId })
+      });
+    } catch(e){ failed++; }
+    showJobProgress('Переношу карточки...', i + 1, ids.length);
   }
+  state.selectedIds = []; state.selectMode = false; await refresh(); updateBulkBar();
+  setTimeout(hideJobProgress, 600);
+  toast(failed ? ('Перенесено с ошибками: ' + failed) : 'Перенесено');
+});
 
-  (async function init(){
-    for(var attempt = 0; attempt < 3; attempt++){
-      try {
-        await loadMe();
-        await fetchData();
-        renderAll();
-        showApp();
-        startPolling();
-        return;
-      } catch(err){
-        if(err && err.code === 'auth'){ showGate(''); return; }
-        if(attempt < 2) await new Promise(function(r){ setTimeout(r, 1500); });
+$('#bulkDeleteBtn').addEventListener('click', async function(){
+  var ids = state.selectedIds.slice();
+  if(!ids.length || !window.confirm('Удалить выбранные карточки (' + ids.length + ')?')) return;
+  var failed = 0;
+  showJobProgress('Удаляю карточки...', 0, ids.length);
+  for(var i = 0; i < ids.length; i++){
+    try { await api('/api/items/' + ids[i], { method: 'DELETE' }); } catch(e){ failed++; }
+    showJobProgress('Удаляю карточки...', i + 1, ids.length);
+  }
+  state.selectedIds = []; state.selectMode = false; await refresh(); updateBulkBar();
+  setTimeout(hideJobProgress, 600);
+  toast(failed ? ('Удалено с ошибками: ' + failed) : 'Удалено');
+});
+
+$('#bulkDoneBtn').addEventListener('click', function(){ state.selectMode = false; state.selectedIds = []; renderShelf(true); updateBulkBar(); });
+$('#side').addEventListener('click', function(e){
+  if(e.target.closest('#tgLinkBtn')) connectTelegram();
+  if(e.target.closest('#accSettingsBtn')) openAccountSettingsSheet();
+});
+tabsEl.addEventListener('click', function(e){
+  var tab = e.target.closest('.tab');
+  if(!tab) return;
+  state.filter = tab.dataset.filter === 'all' ? 'all' : parseInt(tab.dataset.filter, 10);
+  if(state.selectMode) state.selectedIds = [];
+  renderTabs(); renderShelf(false); updateBulkBar();
+});
+shelfEl.addEventListener('click', function(e){
+  var card = e.target.closest('.card');
+  if(card){
+    var cid = parseInt(card.dataset.id, 10);
+    if(state.selectMode){
+      var idx = state.selectedIds.indexOf(cid);
+      if(idx >= 0) state.selectedIds.splice(idx, 1); else state.selectedIds.push(cid);
+      renderShelf(true); updateBulkBar();
+    } else openModal(cid);
+    return;
+  }
+  if(e.target.closest('#slotBtn') && state.cfg.bot_username){
+    window.open('[https://t.me/](https://t.me/)' + encodeURIComponent(state.cfg.bot_username), '_blank', 'noopener');
+  }
+});
+overlay.addEventListener('click', function(e){ if(e.target === overlay) closeModal(); });
+sheet.addEventListener('click', async function(e){
+  if(e.target.closest('#ovClose') || e.target.closest('#ovClose2')){ closeModal(); return; }
+  if(e.target.closest('#edCancel') && modalId != null){ openModal(modalId); return; }
+  if(managerOpen){
+    var row = e.target.closest('.mgr-row');
+    if(row){
+      var sid = parseInt(row.dataset.id, 10);
+      if(e.target.closest('[data-save]')){
+        await api('/api/shelves/' + sid, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: row.querySelector('input').value.trim() }) });
+        await refresh(); openManager(); toast('Сохранено');
+      }
+      if(e.target.closest('[data-del]')){
+        await api('/api/shelves/' + sid, { method: 'DELETE' });
+        await refresh(); openManager(); toast('Полка удалена');
       }
     }
-    state.user = null;
-    showGate('Сервер просыпается. Введите логин и пароль.');
-  })();
+    return;
+  }
+  if(e.target.closest('#ovEdit') && modalId != null) openEdit(modalId);
+  if(e.target.closest('#ovRemove') && modalId != null) await removeItem(modalId);
+  if(e.target.closest('#accLogoutAllBtn')){
+    await api('/api/account/sessions/revoke', { method: 'POST' });
+    stopPolling(); closeModal(true); state.user = null; applyUserUI();
+    showGate('Сессии сброшены — войдите снова.');
+  }
+});
+sheet.addEventListener('change', async function(e){
+  if(!managerOpen && e.target && e.target.id === 'ovShelf' && modalId != null){
+    await moveItem(modalId, parseInt(e.target.value, 10));
+  }
+});
+sheet.addEventListener('submit', async function(e){
+  e.preventDefault();
+  var id = e.target && e.target.id;
+  try {
+    if(id === 'mgrAdd'){
+      var name = (e.target.querySelector('input').value || '').trim();
+      if(!name) return;
+      await api('/api/shelves', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name }) });
+      await refresh(); openManager(); toast('Полка создана');
+    } else if(id === 'editForm'){
+      await saveEdit();
+    } else if(id === 'passForm'){
+      var p1 = $('#newPass').value, p2 = $('#newPass2').value;
+      if(p1 !== p2){ toast('Пароли не совпадают'); return; }
+      await api('/api/account/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current_password: $('#curPass').value, new_password: p1 }) });
+      closeModal(); toast('Пароль изменён');
+    } else if(id === 'delAccForm'){
+      await api('/api/account', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('#delAccPass').value }) });
+      stopPolling(); closeModal(true); state.user = null; applyUserUI(); showGate('Аккаунт удалён');
+    } else if(id === 'accLoginForm'){
+      var nextLogin = ($('#newLogin').value || '').trim();
+      var rLogin = await api('/api/account/username', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nextLogin }) });
+      if(rLogin && rLogin.user) state.user = rLogin.user;
+      applyUserUI();
+      toast('Логин обновлён');
+    }
+  } catch(err){ toast(err.message || 'Ошибка'); }
+});
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeModal(); });
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible' && state.user && overlay.hidden) refresh(); });
+window.addEventListener('resize', function(){ if(state.user) renderShelf(true); });
+function toast(text){
+  toastEl.textContent = text; toastEl.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2200);
+}
+(async function init(){
+  for(var attempt = 0; attempt < 3; attempt++){
+    try {
+      await loadMe();
+      await fetchData();
+      renderAll();
+      showApp();
+      startPolling();
+      return;
+    } catch(err){
+      if(err && err.code === 'auth'){ showGate(''); return; }
+      if(attempt < 2) await new Promise(function(r){ setTimeout(r, 1500); });
+    }
+  }
+  state.user = null;
+  showGate('Сервер просыпается. Введите логин и пароль.');
+})();
 })();
 </script>
 </body>
